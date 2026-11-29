@@ -162,7 +162,7 @@ export function createTown(api) {
     // Market stalls: one plot for each child (built or a little building site sign).
     kids().slice(0, 3).forEach((x, i) => {
       const s = STALL_AT[i], fx = farmOf(x.id), mine = x.id === k.id;
-      if (fx.stall) html += `<button class="tw-b tw-stall" data-action="${mine ? 'farm-town-stall' : 'farm-town-noop'}" style="${at(s.x, s.y, 14)}" aria-label="${esc(x.name)}'s market stall"><img src="${ART}t-stall.webp" alt="" draggable="false"><i class="tw-name" style="--kc:${x.color || '#888'}">${esc(x.name)}'s stall</i></button>`;
+      if (fx.stall) html += `<button class="tw-b tw-stall" data-action="${mine ? 'farm-town-stall' : 'farm-town-trade'}" data-kid="${x.id}" style="${at(s.x, s.y, 14)}" aria-label="${mine ? 'My market stall' : `Trade with ${esc(x.name)}`}"><img src="${ART}t-stall.webp" alt="" draggable="false"><i class="tw-name" style="--kc:${x.color || '#888'}">${esc(x.name)}'s stall</i></button>`;
       else if (mine) html += `<button class="tw-b tw-plot" data-action="farm-town-stall" style="${at(s.x, s.y, 10)}" aria-label="Build my market stall"><img src="${ART}t-site.webp" alt="" draggable="false"><i class="tw-name" style="--kc:${x.color || '#888'}">Your stall?</i></button>`;
       if (fx.me) html += `<div class="tw-me${mine ? ' mine' : ''}" style="${at(s.x + (fx.stall ? 7.5 : 5.5), s.y + 1, 6.5, 5)}">${farmerSVG(fx.me, { wave: mine })}</div>`;
     });
@@ -200,6 +200,7 @@ export function createTown(api) {
     return `<div class="farm-coins">🪙 <b>${coins}</b> <span class="farm-stars">⭐ ${starsLeft(k.id)}</span></div>
       <div class="tw-bag"><div><b>🎒 My town pieces</b>${bagRow}</div><small>From your jobs, prayers and kind moments.</small></div>
       ${proj}${stall}
+      <button class="farm-btn" data-action="farm-town-trade">🤝 Trade with my family</button>
       <button class="farm-btn" data-action="farm-town-dress">👗 Dress-up shop</button>`;
   }
 
@@ -229,6 +230,7 @@ export function createTown(api) {
     const value = Object.entries(f.basket).filter(([, n]) => n > 0).reduce((s, [g, n]) => s + (RECIPES.some((r) => r.id === g) ? madePrice(f, g) : priceOf(f, g)) * n, 0);
     return `<div class="shop-head"><h2>🧺 ${esc(k.name)}'s market stall</h2><button class="farm-btn small" data-close>Close</button></div>
       ${marketDay() ? '<p class="star-note">🎵 It\'s Market Day! Everything you make sells for 3 more coins.</p>' : '<p class="star-note">Make things from your basket. They sell for more than the bits that go in!</p>'}
+      <button class="farm-btn tw-trade-btn" data-trade>🤝 Trade with my brother or sister</button>
       <div class="tw-basket">🧺 ${Object.entries(f.basket).filter(([, n]) => n > 0).map(([g, n]) => `${GOODS[g]?.icon || '❓'}×${n}`).join(' ') || '<small>Your basket is empty. Feed your animals and pick your crops!</small>'}</div>
       <div class="shop-list">${RECIPES.map((r) => {
         const locked = r.needs && !isDone(r.needs);
@@ -239,8 +241,7 @@ export function createTown(api) {
           <button class="farm-btn small" data-make="${r.id}" ${ok ? '' : 'disabled'}>${locked ? `🔒 Needs the ${projectOf(r.needs).name.toLowerCase()}` : 'Make it!'}</button></div>`;
       }).join('')}</div>
       ${value ? `<button class="farm-btn sell" data-sellall>Sell everything at my stall for 🪙 ${value}${made.length ? '' : ''}</button>` : ''}
-      ${tradePartners(k).length ? '<button class="farm-btn" data-trade>🤝 Trade with my brother or sister</button>'
-        : '<p class="tw-dim">🤝 Trading opens when a brother or sister builds their market stall too.</p>'}`;
+`;
   }
 
   // ---------- 🤝 trading (29 Nov 2026, Joel's dictated note) ----------
@@ -251,33 +252,47 @@ export function createTown(api) {
   const basketList = (f) => Object.entries(f.basket || {}).filter(([g, n]) => n > 0 && GOODS[g]);
   function tradeHTML(k, t) {
     const head = `<div class="shop-head"><h2>🤝 Trade</h2><button class="farm-btn small" data-close>Close</button></div>`;
-    if (!t.with) return `${head}<p class="star-note">Who do you want to trade with?</p>
-      <div class="tw-trade-who">${tradePartners(k).map((x) => `<button class="farm-btn" data-with="${x.id}">${x.avatar || ''} ${esc(x.name)}</button>`).join('')}</div>`;
+    if (!farmOf(k.id).stall) return `${head}<p class="star-note">To trade, build your own market stall first (🪙 ${STALL.price} + ⭐ ${STALL.stars}).</p>
+      <button class="farm-btn" data-build-stall>🧺 Build my market stall</button>`;
+    if (!t.with) {
+      const others = kids().filter((x) => x.id !== k.id);
+      return `${head}<p class="star-note">Who do you want to trade with?</p>
+      <div class="tw-trade-who">${others.map((x) => farmOf(x.id).stall
+        ? `<button class="farm-btn" data-with="${x.id}">${x.avatar || ''} ${esc(x.name)}</button>`
+        : `<button class="farm-btn" data-nostall="${x.id}" aria-disabled="true" style="opacity:.55">${x.avatar || ''} ${esc(x.name)}<small> needs a stall first</small></button>`).join('')}</div>`;
+    }
     const o = kids().find((x) => x.id === t.with), mine = farmOf(k.id), theirs = farmOf(o.id);
     const side = (f, pick, key, empty) => {
       const list = basketList(f);
       return list.length ? list.map(([g, n]) => `<div class="tw-trade-row"><span>${GOODS[g].icon}</span><small>${esc(GOODS[g].name || g)} <span class="tw-dim">(has ${n})</span></small>
-        <button class="farm-btn small" data-${key}="${g}" data-d="-1" ${pick[g] ? '' : 'disabled'}>−</button><b>${pick[g] || 0}</b>
-        <button class="farm-btn small" data-${key}="${g}" data-d="1" ${(pick[g] || 0) < n ? '' : 'disabled'}>+</button></div>`).join('') : `<p class="tw-dim">${empty}</p>`;
+        <button class="farm-btn small" data-${key}="${g}" data-d="-1" ${pick[g] ? '' : 'disabled'} aria-label="Less ${esc(GOODS[g].name || g)}">−</button><b>${pick[g] || 0}</b>
+        <button class="farm-btn small" data-${key}="${g}" data-d="1" ${(pick[g] || 0) < n ? '' : 'disabled'} aria-label="More ${esc(GOODS[g].name || g)}">+</button></div>`).join('') : `<p class="tw-dim">${empty}</p>`;
     };
     const sum = (pick) => Object.entries(pick).filter(([, n]) => n > 0).map(([g, n]) => `${n} ${GOODS[g].icon}`).join(' + ');
     const any = sum(t.give) || sum(t.get);
     return `${head}<div class="tw-trade">
-      <div><h3>You give ${esc(o.name)}</h3>${side(mine, t.give, 'give', 'Your basket is empty.')}</div>
-      <div><h3>${esc(o.name)} gives you</h3>${side(theirs, t.get, 'get', `${esc(o.name)}'s basket is empty.`)}</div></div>
+      <div><h3>1. You give ${esc(o.name)}</h3>${side(mine, t.give, 'give', 'Your basket is empty. Feed your animals and pick crops first.')}</div>
+      <div><h3>2. ${esc(o.name)} gives you</h3>${side(theirs, t.get, 'get', `${esc(o.name)}'s basket is empty right now.`)}</div></div>
       <p class="star-note">${any ? `${sum(t.give) || 'nothing'} ➜ ${esc(o.name)} · ${sum(t.get) || 'nothing'} ➜ you` : 'Tap + to choose what to swap.'}</p>
-      <button class="farm-btn feed" data-agree ${any ? '' : 'disabled'}>🤝 Ask ${esc(o.name)} to agree</button>
-      ${tradePartners(k).length > 1 ? '<button class="farm-btn" data-with="">← Someone else</button>' : ''}`;
+      <button class="farm-btn feed tw-agree" data-agree>3. 🔢 ${esc(o.name)} types their secret code to say yes</button>
+      ${kids().filter((x) => x.id !== k.id).length > 1 ? '<button class="farm-btn" data-with="">← Someone else</button>' : ''}`;
   }
-  function openTrade(k) {
+  function openTrade(k, withId = null) {
     const t = { with: null, give: {}, get: {} };
-    if (tradePartners(k).length === 1) t.with = tradePartners(k)[0].id;
-    ctx.speak('Trade with your brother or sister! Choose what to give and what to get. They type their secret code to say yes.', true);
+    if (withId && farmOf(withId).stall) t.with = withId;
+    else if (!withId && tradePartners(k).length === 1) t.with = tradePartners(k)[0].id;
+    const o0 = withId && kids().find((x) => x.id === withId);
+    if (!farmOf(k.id).stall) ctx.speak('To trade, build your own market stall first.', true);
+    else if (withId && !t.with) ctx.speak(`${o0?.name || 'They'} needs a market stall before you can trade.`, true);
+    else ctx.speak(t.with ? `Trade with ${kids().find((x) => x.id === t.with).name}! Choose what to give and what to get. Then they type their secret code to say yes.`
+      : 'Trade with your brother or sister! Who do you want to trade with?', true);
     const el = overlay(tradeHTML(k, t), async (e) => {
       if (e.target.closest('[data-close]') || e.target === el) return el.remove();
       const b = e.target.closest('button');
       if (!b || b.disabled) return;
       const ds = b.dataset;
+      if ('buildStall' in ds) { el.remove(); return buildStall(k); }
+      if (ds.nostall) { const x = kids().find((y) => y.id === ds.nostall); return ctx.speak(`${x?.name} needs to build a market stall before you can trade.`, true); }
       if ('with' in ds) { t.with = ds.with || null; t.give = {}; t.get = {}; }
       for (const key of ['give', 'get']) if (ds[key]) {
         const f = farmOf(key === 'give' ? k.id : t.with), g = ds[key];
@@ -286,7 +301,8 @@ export function createTown(api) {
       if ('agree' in ds) {
         const o = kids().find((x) => x.id === t.with);
         if (!o || !ctx.askKidCode) return;
-        if (!(await ctx.askKidCode(o.id, `to say yes to ${k.name}'s trade`))) { ctx.speak(`No trade this time.`, true); return; }
+        if (!Object.values(t.give).some((n) => n > 0) && !Object.values(t.get).some((n) => n > 0)) return ctx.speak('First tap + to choose what to swap.', true);
+        if (!(await ctx.askKidCode(o.id, `to say yes to ${k.name}'s trade`))) { ctx.speak('No trade this time.', true); return; }
         const mine = farmOf(k.id), theirs = farmOf(o.id);
         // Check again: both baskets must still have everything.
         const okGive = Object.entries(t.give).every(([g, n]) => (mine.basket[g] || 0) >= n);
@@ -296,6 +312,7 @@ export function createTown(api) {
           for (const [g, n] of Object.entries(t.give)) if (n > 0) { mine.basket[g] -= n; theirs.basket[g] = (theirs.basket[g] || 0) + n; }
           for (const [g, n] of Object.entries(t.get)) if (n > 0) { theirs.basket[g] -= n; mine.basket[g] = (mine.basket[g] || 0) + n; }
           save(); sound('coins'); ctx.chime();
+          ctx.toast(`🤝 Traded with ${esc(o.name)}!`);
           ctx.speak(`You traded with ${o.name}! Thank you for sharing.`, true);
           el.remove(); ctx.renderKid();
           return;
@@ -456,6 +473,7 @@ export function createTown(api) {
       case 'farm-town-visit': { view.visit = el.dataset.kid; ctx.renderKid(); const x = kids().find((y) => y.id === view.visit); return ctx.speak(`Visiting ${x?.name}'s farm!`, true); }
       case 'farm-town-back': view.visit = null; return ctx.renderKid();
       case 'farm-town-noop': return ctx.speak('That is not your stall. Build your own!', true);
+      case 'farm-town-trade': return openTrade(k, el.dataset.kid || null);
     }
   }
 

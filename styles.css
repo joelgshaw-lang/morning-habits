@@ -1440,6 +1440,9 @@ button.w2-it { pointer-events: auto; cursor: pointer; }
 
 /* 29 Nov 2026: 🤝 trading at the market stall */
 .tw-trade-who { display: flex; flex-wrap: wrap; gap: 10px; margin: 10px 0; }
+.tw-trade-who small { display: block; font-size: 13px; }
+.tw-trade-btn { display: block; width: 100%; margin: 4px 0 10px; background: #fef3c7; font-weight: 900; }
+.tw-agree { display: block; width: 100%; margin-top: 8px; }
 .tw-trade { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
 .tw-trade h3 { margin: 6px 0; font-size: 17px; }
 .tw-trade-row { display: flex; align-items: center; gap: 8px; margin: 6px 0; padding: 4px 8px; border-radius: 12px; background: #f6f3ee; }
