@@ -52,6 +52,9 @@ const state = {
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const kid = (id = state.kidId) => state.settings.kids.find((k) => k.id === id);
+// 29 Nov 2026 (Joel: "get rid of Eliana's farm and her rock thing", then chose "hide them"): a child can have the farm
+// and the building hidden. Their saves are kept and their building still gets every piece. Grown-ups → Settings → App.
+const gamesOff = (id) => (state.settings?.noGames || []).includes(id);
 const todayKey = () => clock.dayKey(clock.now(), state.settings.dayStartHour);
 // Three routines per child: morning (timed), extra chores (any time), night (timed).
 // An extra chore that's already in the child's own routine (Eliana's trash) is left out.
@@ -157,7 +160,7 @@ const portal = createPortal({
   state, esc, kid: (id) => kid(id), clock, todayKey: () => todayKey(), loadDay, dayPut, kvSet, refreshSummary: () => refreshSummary(),
   coinsOf: (id) => coinsOf(id), flyCoins: (...a) => flyCoins(...a), speak: (...a) => speak(...a), toast: (h) => toast(h),
   grownUp: (...a) => grownUp(...a), render: () => render(), listFor: (...a) => listFor(...a), doneCount: (...a) => doneCount(...a),
-  openFarm: (id) => openFarm(id, { grown: true }),
+  openFarm: (id) => openFarm(id, { grown: true }), gamesOff: (id) => gamesOff(id),
   endGrace: () => { grownUntil = 0; }, coinTarget: (id) => coinTarget(id),
   version: () => state.appVersion || '', updateNow: () => updateNow(),
   quickSection: (k) => quick.sectionHTML(k), quickHandle: (b) => quick.handle(b), quickWaiting: (id) => quick.waitingFor(id).length,
@@ -208,6 +211,7 @@ const rockTouchOpen = (d, r) => r === 'morning' && d && !d.rockTouch && windowIn
 // (26 Nov 2026, round 2) fair access: missed in the morning -> "🏰 Your morning pieces" on the first open after school (noon to 8pm), once a day.
 const rockLateOpen = (d, r) => r !== 'morning' && d && !d.rockTouch && clock.now().getHours() >= 12 && clock.now().getHours() < 20;
 async function rockTouch(id, late) {
+  if (gamesOff(id)) return;
   const d = state.days[id];
   if (!(late ? rockLateOpen(d, 'extras') : rockTouchOpen(d, 'morning'))) return renderKid();
   d.rockTouch = clock.now().toISOString();
@@ -412,6 +416,7 @@ const farmLockText = () => {
 };
 
 async function openFarm(id, { grown = false } = {}) {
+  if (gamesOff(id) && !grown) return;
   unlockAudio();
   const k = kid(id);
   if (grown) return enterFarm(k, true);
@@ -1080,10 +1085,11 @@ function columnHTML(k, d, r) {
     // (26 Nov 2026, round 2) fair access for 6 and 8: the touch is offered with one morning job left
     if (r === 'morning' && !playing && total - n === 1 && (k.age || 8) <= 8 && rockTouchOpen(d, r)) main += '<button class="farm-open rock-touch" data-action="rock-touch">🏰 My building <small>1 minute</small></button>';
   }
-  if (rockLateOpen(d, r)) main = '<button class="farm-open rock-touch" data-action="rock-touch-late">🏰 Your morning pieces <small>1 minute</small></button>' + main;   // (26 Nov 2026, round 2)
+  if (gamesOff(k.id)) main = main.replace(/<button class="farm-open rock-touch"[^]*?<\/button>/g, '');
+  if (!gamesOff(k.id) && rockLateOpen(d, r)) main = '<button class="farm-open rock-touch" data-action="rock-touch-late">🏰 Your morning pieces <small>1 minute</small></button>' + main;   // (26 Nov 2026, round 2)
   if (r !== 'extras') main += askedNoteHTML(d, r);
   const left = visitsLeft(k.id);
-  const farmBtn = farmLocked(k, d)
+  const farmBtn = gamesOff(k.id) ? '' : farmLocked(k, d)
     ? `<div class="farm-lock">${farmLockText()}</div>`
     : left > 0
       ? `<button class="farm-open" data-action="open-farm">🐔 My farm <small>${farmWaitText(k.id) || `${left} left today`}</small></button>`
@@ -2074,6 +2080,7 @@ async function init() {
   await openDB();
   const saved = await kvGet('settings');
   state.settings = migrate(saved || structuredClone(DEFAULT_SETTINGS));
+  if (!Array.isArray(state.settings.noGames)) state.settings.noGames = ['eliana'];   // 29 Nov 2026, Joel's choice
   await kvSet('settings', state.settings);
   state.prefs = (await kvGet('prefs')) || { readAloud: {} };
   await initFruit({ kids: state.settings.kids, dayStartHour: state.settings.dayStartHour, onChange: () => { if (!state.farmKid) renderKid(); } });

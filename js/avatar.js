@@ -114,8 +114,22 @@ function outfitBody(o, skin) {
 }
 
 /** The farmer as an SVG string. opts.wave: one arm waves (CSS class), opts.size: px height (or leave to CSS). */
+// 🎨 Painted farmers (29 Nov 2026, Joel: "push the new types of farmers"). Made with kie.ai to match the painted farm
+// animals (farm-art/f-*.webp, prompts in docs/farm-mockup/source-art/gen/farmers/). Free for every child to pick in
+// My farmer → 🎨 Painted. me.painted holds the picture's name; choosing hair, clothes or a hat goes back to the drawn one.
+export const PAINTED = [
+  { id: 'f-judah-1', name: 'Red cap' }, { id: 'f-judah-2', name: 'Green boots' }, { id: 'f-judah-3', name: 'Straw hat' }, { id: 'f-judah-4', name: 'Explorer' },
+  { id: 'f-annabelle-1', name: 'Sun hat' }, { id: 'f-annabelle-2', name: 'Red check' }, { id: 'f-annabelle-3', name: 'Green overalls' }, { id: 'f-annabelle-4', name: 'Ponytail' },
+  { id: 'f-eliana-1', name: 'Flannel' }, { id: 'f-eliana-2', name: 'Straw hat' }, { id: 'f-eliana-3', name: 'Green cap' }, { id: 'f-eliana-4', name: 'Plait' },
+];
+export function paintedSVG(id, opts = {}) {
+  const style = opts.size ? ` style="height:${opts.size}px;width:auto"` : '';
+  return `<svg class="farmer painted${opts.wave ? ' wave' : ''}" viewBox="0 0 100 136"${style} xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <image href="farm-art/${id}.webp" x="0" y="0" width="100" height="136" preserveAspectRatio="xMidYMax meet"/></svg>`;
+}
 export function farmerSVG(me, opts = {}) {
   me ||= freshMe();
+  if (me.painted && !opts.head && PAINTED.some((p) => p.id === me.painted)) return paintedSVG(me.painted, opts);
   const skin = SKINS[me.skin] || SKINS[0];
   const hc = (HAIR_COLOURS.find((h) => h.id === me.hairColor) || HAIR_COLOURS[0]).c;
   const o = OUTFITS.find((x) => x.id === me.outfit) || OUTFITS[0];

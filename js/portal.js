@@ -277,6 +277,9 @@ export function createPortal(ctx) {
   function appTab() {
     return `<div class="job-row-edit"><span class="ji">🔐</span><b>Grown-up PIN<small> ${grownPinChanged() ? 'Changed on this iPad.' : 'Still the first PIN.'} Change it to a new ${GROWN_PIN.length}-number PIN. It is kept on this iPad only.</small></b>
         <button class="farm-btn small" data-change-pin="1">Change PIN</button></div>
+      ${(state.settings.kids || []).map((k) => { const off = (state.settings.noGames || []).includes(k.id);
+        return `<div class="job-row-edit"><span class="ji">${k.avatar || '🐔'}</span><b>${esc(k.name)}: farm and building<small> ${off ? 'Hidden. Kept safe, and the building still gets every piece.' : 'Showing on their page.'}</small></b>
+        <button class="farm-btn small" data-games="${k.id}">${off ? 'Show again' : 'Hide'}</button></div>`; }).join('')}
       <div class="job-row-edit"><span class="ji">🔄</span><b>App version ${esc(ctx.version() || '?')}<small> Gets the newest version from the internet. Jobs, coins and farms are kept.</small></b>
         <button class="farm-btn small" data-update-now="1">Update now</button></div>
       <div class="job-row-edit"><span class="ji">🔨</span><b>Farm set-up<small> Each child gets one free set-up of their farm (move anything, as often as they like). Give everyone another one here.</small></b>
@@ -395,6 +398,12 @@ export function createPortal(ctx) {
     if ('home' in ds) { view = 'home'; return draw(); }
     if ('settings' in ds) { view = 'settings'; return draw(); }
     if (ds.tab) { tab = ds.tab; return draw(); }
+    if (ds.games) {
+      const list = (state.settings.noGames ||= []), id = ds.games, k = ctx.kid(id);
+      if (list.includes(id)) list.splice(list.indexOf(id), 1); else list.push(id);
+      saveSettings(); draw(); ctx.render();
+      return ctx.toast(list.includes(id) ? `🙈 ${esc(k.name)}'s farm and building are hidden (kept safe).` : `🐔 ${esc(k.name)}'s farm and building are back.`);
+    }
     if (ds.changePin) {
       const len = GROWN_PIN.length;
       const old = await askPin({ title: 'Type the PIN you use now', note: '🔐 Change the grown-up PIN', expect: (c) => grownPinOk(c, GROWN_PIN), length: len });

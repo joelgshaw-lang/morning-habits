@@ -1,6 +1,6 @@
 // Offline support: serve from cache first, refresh the cache in the background.
 // Bump VERSION when you deploy a change so old files are cleared.
-const VERSION = 'v86';   // (29 Nov 2026) Trading fixed: tap a brother's or sister's stall to trade, Trade button at the top of the stall and in the Town panel
+const VERSION = 'v87';   // (29 Nov 2026) Eliana's farm and building hidden (kept safe); trading explains empty baskets, green + buttons; 12 painted farmers in My farmer
 const CACHE = `morning-${VERSION}`;
 // The app itself. An update only installs if every one of these downloads, so keep this list short.
 const ASSETS = [
@@ -36,6 +36,18 @@ const ASSETS = [
 // picture never blocks an update (it is simply fetched when it's first shown). On an iPad, one big all-or-nothing
 // download (v46, v47) could stop the whole update from arriving.
 const ART = [
+  './farm-art/f-judah-1.webp',
+  './farm-art/f-judah-2.webp',
+  './farm-art/f-judah-3.webp',
+  './farm-art/f-judah-4.webp',
+  './farm-art/f-annabelle-1.webp',
+  './farm-art/f-annabelle-2.webp',
+  './farm-art/f-annabelle-3.webp',
+  './farm-art/f-annabelle-4.webp',
+  './farm-art/f-eliana-1.webp',
+  './farm-art/f-eliana-2.webp',
+  './farm-art/f-eliana-3.webp',
+  './farm-art/f-eliana-4.webp',
   './farm-art/a-calf.webp',
   './farm-art/a-chick.webp',
   './farm-art/a-cow.webp',
