@@ -69,7 +69,7 @@ const PIECE = {
   pond: { img: 'pond', s: 1, w: 1.1, dy: 0.04, name: 'duck pond' },
   burrow: { img: 'burrow', s: 1, w: 1.05, dy: 0.02, name: 'wombat burrow' },
   gumtree: { img: 'gumtree', s: 1, w: 1.05, dy: -0.1, back: 1, name: 'gum tree' },
-  paddock: { img: 'paddock', s: 2, w: 1.95, dy: 0.14, name: 'bush paddock' },
+  paddock: { img: 'paddock', s: 2, w: 1.95, dy: 0.04, name: 'bush paddock' },
   rockpool: { img: 'rockpool', s: 2, w: 2, dy: 0.1, name: 'rock pool' },
   jetty: { img: 'jetty', s: 1, w: 1, dy: 0.06, name: 'jetty' },
   pony: { img: 'pony', s: 1, w: 0.8, dy: -0.1, name: 'pony' },
@@ -84,10 +84,13 @@ const PIECE = {
   leafytree: { img: 'leafytree', s: 1, w: 0.9, dy: -0.12, name: 'tree' },
   mushroom: { img: 'mushroom', s: 1, w: 0.5, dy: -0.18, name: 'mushroom' },
   // Special land pieces (24 Nov 2026): bought in the shop, two squares each way, just for looks.
-  beach: { img: 'beach', s: 2, w: 2.05, dy: 0.12, name: 'beach corner' },
-  hill: { img: 'hill', s: 2, w: 2.05, dy: 0.12, back: 1, name: 'grassy hill' },
-  wildflowers: { img: 'wildflowers', s: 2, w: 2.05, dy: 0.12, name: 'wildflower patch' },
-  bush: { img: 'bush', s: 2, w: 2.05, dy: 0.12, back: 1, name: 'little bush forest' },
+  // 29 Nov 2026 (Joel: "the forest land ... is floating"): the pictures were little blocks with a thick soil edge, so they
+  // looked like floating islands. The soil edge is cut off (docs/farm-fixes-2026-11-29/cut_land_sides.py) and the grass top
+  // now sits on the ground. The paddock's thinner soil edge went too.
+  beach: { img: 'beach', s: 2, w: 2.05, dy: 0.03, name: 'beach corner' },
+  hill: { img: 'hill', s: 2, w: 2.05, dy: 0.03, back: 1, name: 'grassy hill' },
+  wildflowers: { img: 'wildflowers', s: 2, w: 2.05, dy: 0.03, name: 'wildflower patch' },
+  bush: { img: 'bush', s: 2, w: 2.05, dy: 0.05, back: 1, name: 'little bush forest' },
   herd: { s: 1, name: 'animals' },
 };
 const DECOR_KIND = { '🌻': 'sunflowerclump', '🌷': 'tulips', '⛲': 'fountain', '🎃': 'pumpkin', '🪁': 'kite', '🌳': 'leafytree', '🍄': 'mushroom' };
@@ -154,10 +157,80 @@ function wanted(f, KINDS) {
 // there (24 Nov 2026, Joel: animals walking on top of trees). A square (i, j) is in a corner when |i - j| is large.
 const inCorner = (i, j, s, n) => Math.abs(i - j) + (s - 1) > n - 4 && n > 8;
 
+// ---------- open grass (29 Nov 2026, Joel: "flowers tend to pop up in different places like on the path or on another animal") ----------
+// Each land's picture has a path, a river, trees, a wall or flowers painted round the edges. LAWN is a 64 × 48 map of each
+// picture (1 = open grass, a bit per square, rows of 8 bytes, base64), in LAND order. Made from the pictures by
+// docs/farm-fixes-2026-11-29/lawn.py and pack.py. Nothing is put where any part of its squares would stand off the grass.
+const LAWN = [
+  'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAFgAAAAAAAAB/8AAAAAAAB///AAAAAAAP///gAAAAAB////4AAAAAf////+AAAAH/////+IAAH///////8AGf///////gA////////8AH////////AA////////4AA////////gADf//////+AAA///////8AAB///////4AAH///////gAAP//////+AAA///////4AAH///////wAA///////4AAD///////AAAH//////wAAAf/////EAAAD/////wAAAAP/////AAAAAH/////AAAAAP////AAAAAAf///4AAAAAAP///AAAAAAAJ//4AAAAAAAA/+AAAAAAAABP4AAAAAAAAAMAAAAAAAAAAAAAAAAAAAAAAAAAA',
+  'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPUAAAAAAAAP//gAAAAAAH///jgAAAA/////8AAAAD/////7wAAAf//////4AAD///////8AA////////4AP////////gB////////8AP////////gB////////8AH////////wAP///////+AAf///////8AAf///////4AAP///////gAAf///////AAAf///////AAAP//////8AAAP//////wAAA//////+AAAB//////wAAAD/////4AAAAP/////AAAAA/////4AAAAD////+gAAAAP////AAAAAD////4AAAAAf///+AAAAAD////gAAAAAf///4AAAAABO///AAAAAAAB//4AAAAAAAA//gAAAAAAABP4AAAAAAAAAIAAAAAAAAAAAAAAAAAAAAAAAAAA',
+  'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADwAAAAAAAAAPwAAAAAAAAB/+AAAAAAAB///AAAAAAAf///wAAAAAB////4AAAAAP////+gAAAH//////YAAAf//////8AAA///////gAAH//////+AAAf//////gAAH//////8AAAf//////gAAD//////+AAA///////4AAB///////4AAD///////gAAP//////+AAA///////4AAH///////wAA///////+AAD///////AAAP//////wAAAf//////AAAD//////8AAAP//////+AAAH//////8AAAH//////+AAAf//////4AAAO//////wAAAB/////8AAAAA/////wAAAABf///9AAAAAA////gAAAAAD///8AAAAAAP///gA',
+  'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB+AAAAAAAAf//wAAAAAAf///w+AAAAH/////4AAAB//////wAAAf//////AAAB///////AAAP///////AAAf///////4AA////////gAB///////+AAC///////4AAB///////wAAH///////gAAP//////+AAA///////4AAH///////wAA///////6AAB///////AAAH//////wAAAf////+FAAAD/////wAAAAP/////AAAAAH/////AAAAAH////gAAAAAf///4AAAAABO//+AAAAAAAB//wAAAAAAAA/+AAAAAAAABf4AAAAAAAAAYAAAAAAAAAAAAAAAAAAAAAAAAAA',
+];
+let lawnBytes = null;
+function lawnCell(land, px, py) {
+  if (!(px >= 0 && px < 1 && py >= 0 && py < 1)) return false;
+  lawnBytes ||= LAWN.map((b64) => { try { const s = atob(b64); return Uint8Array.from(s, (ch) => ch.charCodeAt(0)); } catch { return null; } });
+  const m = lawnBytes[land];
+  if (!m) return true;   // can't read the map: don't block anything
+  const x = Math.floor(px * 64), y = Math.floor(py * 48);
+  return ((m[y * 8 + (x >> 3)] >> (7 - (x & 7))) & 1) === 1;
+}
+// The iPad's farm field in CSS pixels: beside the shop (landscape), full screen (landscape), upright, upright full screen.
+// The picture is drawn "cover" and the squares are placed as in styles.css (.w2-stage --tw, --cy 61%; 1600 × 1195 pictures),
+// so the same square lands on a different part of the picture in each. A square must be on the grass in all four.
+const FIELDS = [[674, 469], [1080, 810], [754, 475], [810, 475]];
+const PIC_W = 1600, PIC_H = 1195;
+function onLawn(land, n, u, v) {
+  for (const [W, H] of FIELDS) {
+    const tw = Math.min((0.94 * W) / n, (0.7 * H) / (0.55 * n));
+    const x = W / 2 + ((u - v) / 2) * tw, y = 0.61 * H + (u + v - n) * 0.275 * tw;
+    const k = Math.max(W / PIC_W, H / PIC_H);
+    if (!lawnCell(land, (x - (W - PIC_W * k) / 2) / (PIC_W * k), (y - (H - PIC_H * k) / 2) / (PIC_H * k))) return false;
+  }
+  return true;
+}
+const grassCache = new Map();
+/** Is square (i, j) open grass on this land? Checks its middle and four points near its corners. */
+function grassSquare(land, n, i, j) {
+  const key = `${land}:${n}`;
+  let g = grassCache.get(key);
+  if (!g) {
+    g = [];
+    for (let a = 0; a < n; a++) for (let b = 0; b < n; b++) {
+      g[a * n + b] = [[0, 0], [0.4, 0], [-0.4, 0], [0, 0.4], [0, -0.4]].every(([du, dv]) => onLawn(land, n, a + 0.5 + du, b + 0.5 + dv));
+    }
+    grassCache.set(key, g);
+  }
+  return !!g[i * n + j];
+}
+const grassy = (w, i, j, s) => cells(i, j, s).every((c) => { const [a, b] = c.split(',').map(Number); return grassSquare(Math.min(LAND.length - 1, w.land || 0), w.n, a, b); });
+
+// Animals need room to stroll: flowers and other little decorations keep one clear square all round a group of animals
+// (or a home that animals stand around), so a flower never ends up on top of an animal.
+const DECOR_SET = new Set([...Object.values(DECOR_KIND), 'wildflowers']);   // the wildflower patch is flowers too
+const ANIMAL_HOME = new Set(['herd', ...Object.keys(HOMES)]);
+const sortOf = (kind) => (DECOR_SET.has(kind) ? 'decor' : ANIMAL_HOME.has(kind) ? 'animals' : '');
+// Big tall animals (cow, crocodile, Komodo dragon, dinosaur) get two clear squares, as their pictures reach further.
+const gapOf = (q) => (q.kind === 'herd' && (WIDE[q.type] || 0) >= 0.8 ? 2 : 1);
+function roomy(p, i, j, used, w, wide = true) {
+  const mine = sortOf(p.kind);
+  if (!mine) return true;
+  const avoid = mine === 'decor' ? 'animals' : 'decor';
+  for (let a = i - 2; a <= i + p.s + 1; a++) for (let b = j - 2; b <= j + p.s + 1; b++) {
+    if (a < 0 || b < 0 || a >= w.n || b >= w.n) continue;
+    const q = used.get(`${a},${b}`);
+    if (!q || q.id === p.id || sortOf(q.kind) !== avoid) continue;
+    const away = Math.max(a < i ? i - a : a - (i + p.s - 1), b < j ? j - b : b - (j + p.s - 1), 0);   // squares between them
+    if (away <= (wide ? gapOf(mine === 'decor' ? q : p) : 1)) return false;
+  }
+  return true;
+}
+
 function findSpot(p, fits, n, used) {
   let best = null, bestScore = Infinity;
   for (let i = 0; i <= n - p.s; i++) for (let j = 0; j <= n - p.s; j++) {
-    if (!fits(i, j, p.s) || inCorner(i, j, p.s, n)) continue;
+    if (!fits(i, j) || inCorner(i, j, p.s, n)) continue;
     const depth = i + j + p.s;
     let crowd = 0;
     for (let a = i - 1; a <= i + p.s; a++) for (let b = j - 1; b <= j + p.s; b++) if (used.has(`${a},${b}`)) crowd++;
@@ -167,39 +240,72 @@ function findSpot(p, fits, n, used) {
   return best;
 }
 
-/** Works out where every piece sits (placing new ones, re-placing any that clash) and remembers it on f.world. */
+/** Works out where every piece sits (placing new ones, re-placing any that clash) and remembers it on f.world.
+ *  29 Nov 2026: first everything keeps its square if it's still a good one (on the grass, not in a corner, and flowers not
+ *  touching animals), most important first. Then new pieces, and any that clash or stand somewhere they shouldn't, move to
+ *  the best good square. Only if there's no good square left does a piece go on any free one (as before), so nothing is lost. */
 export function layout(f, KINDS) {
   const w = (f.world ||= { n: 6, at: {}, beds: [{ id: 1, crop: null, growth: 0 }], nextBed: 2, landV: 2 });
   landOf(w);
   const list = wanted(f, KINDS);
-  for (;;) {
-    const used = new Set();
-    const fits = (i, j, s) => i >= 0 && j >= 0 && i + s <= w.n && j + s <= w.n && cells(i, j, s).every((c) => !used.has(c));
-    const pieces = [];
+  // keepFirst: true = pieces with a good saved square keep it before anything new is placed (fewer things jump about);
+  // false = strictly most important first (used if the first way runs out of room, so a big new piece always fits).
+  const place = (keepFirst) => {
+    const used = new Map();   // square → the piece on it
+    const free = (i, j, s) => i >= 0 && j >= 0 && i + s <= w.n && j + s <= w.n && cells(i, j, s).every((c) => !used.has(c));
+    const good = (p) => (i, j) => free(i, j, p.s) && !inCorner(i, j, p.s, w.n) && grassy(w, i, j, p.s) && roomy(p, i, j, used, w);
+    const snug = (p) => (i, j) => free(i, j, p.s) && grassy(w, i, j, p.s) && roomy(p, i, j, used, w, false);   // one clear square is enough
+    const onGrass = (p) => (i, j) => free(i, j, p.s) && grassy(w, i, j, p.s);
+    const any = (p) => (i, j) => free(i, j, p.s);
+    const spot = {};
+    const take = (p, at) => { spot[p.id] = at; cells(at[0], at[1], p.s).forEach((c) => used.set(c, p)); };
+    if (keepFirst) for (const p of list) { const at = w.at[p.id]; if (at && good(p)(at[0], at[1])) take(p, at); }
     let ok = true;
     for (const p of list) {
-      let at = w.at[p.id];
-      if (!at || !fits(at[0], at[1], p.s) || inCorner(at[0], at[1], p.s, w.n)) at = findSpot(p, fits, w.n, used);   // anything already in a corner moves in once
-      if (!at) { ok = false; break; }
-      cells(at[0], at[1], p.s).forEach((c) => used.add(c));
-      pieces.push({ ...p, i: at[0], j: at[1] });
+      if (spot[p.id]) continue;
+      const saved = !keepFirst && w.at[p.id];
+      const at = (saved && good(p)(saved[0], saved[1]) ? saved : null)
+        || findSpot(p, good(p), w.n, used) || findSpot(p, snug(p), w.n, used) || findSpot(p, onGrass(p), w.n, used) || findSpot(p, any(p), w.n, used);
+      if (!at) { ok = false; continue; }   // no room at all: leave just this one out, never the rest
+      take(p, at);
     }
+    return { ok, used, spot };
+  };
+  for (;;) {
+    let r = place(true);
+    if (!r.ok) r = place(false);
+    const { ok, used, spot } = r;
     // Keep the farm roomy (at least 4 squares in 10 free) so there is always somewhere to move things: the land grows as it fills up.
     if ((!ok || used.size > w.n * w.n * 0.6) && w.n < landMax(w)) { w.n++; continue; }
+    const pieces = list.filter((p) => spot[p.id]).map((p) => ({ ...p, i: spot[p.id][0], j: spot[p.id][1] }));
     for (const p of pieces) w.at[p.id] = [p.i, p.j];
     return { w, pieces, used };
   }
 }
 
+/** Every back corner the picked-up piece (or a new garden bed when p is null) may move to in Build mode: free squares on the
+ *  grass, away from the corners, and flowers not touching animals. If there are none at all, any free square will do. */
+function movesFor(w, pieces, used, id) {
+  const p = id ? pieces.find((x) => x.id === id) : { id: null, kind: 'bed', s: 1 };
+  if (!p) return [];
+  const own = id ? new Set(cells(p.i, p.j, p.s)) : new Set();
+  const free = (i, j) => i >= 0 && j >= 0 && i + p.s <= w.n && j + p.s <= w.n && cells(i, j, p.s).every((c) => !used.has(c) || own.has(c));
+  const strict = [], loose = [];
+  for (let i = 0; i + p.s <= w.n; i++) for (let j = 0; j + p.s <= w.n; j++) {
+    if (!free(i, j) || inCorner(i, j, p.s, w.n)) continue;
+    loose.push([i, j]);
+    if (grassy(w, i, j, p.s) && roomy(p, i, j, used, w)) strict.push([i, j]);
+  }
+  return strict.length ? strict : loose;
+}
+
 /** Can this piece (or a new one-square piece when id is null) go with its FRONT square on (i, j)? Returns its back corner or null. */
 export function spotFor(f, KINDS, id, i, j) {
   const { w, pieces, used } = layout(f, KINDS);
-  const p = id ? pieces.find((x) => x.id === id) : { s: 1 };
-  if (!p) return null;
-  const own = id ? new Set(cells(p.i, p.j, p.s)) : new Set();
-  const ai = i - p.s + 1, aj = j - p.s + 1;
-  if (ai < 0 || aj < 0 || ai + p.s > w.n || aj + p.s > w.n) return null;
-  return cells(ai, aj, p.s).every((c) => !used.has(c) || own.has(c)) ? [ai, aj] : null;
+  const s = id ? pieces.find((x) => x.id === id)?.s : 1;
+  if (!s) return null;
+  const ai = i - s + 1, aj = j - s + 1;
+  return movesFor(w, pieces, used, id).some(([a, b]) => a === ai && b === aj) ? [ai, aj] : null;
 }
 
 const ripe = (b) => !!b.crop && b.growth >= CROPS[b.crop].grow;
@@ -253,15 +359,9 @@ function targets(env, w, pieces, used) {
   const sel = env.mode.sel;
   if (!env.mode.on || !sel || env.movesLeft <= 0) return [];
   if (sel.seed) return pieces.filter((p) => p.kind === 'bed' && !p.bed.crop).map((p) => [p.i, p.j]);
-  const p = sel.piece ? pieces.find((x) => x.id === sel.piece) : { s: 1 };
-  if (!p) return [];
-  const own = sel.piece ? new Set(cells(p.i, p.j, p.s)) : new Set();
-  const out = [];
-  for (let i = p.s - 1; i < w.n; i++) for (let j = p.s - 1; j < w.n; j++) {
-    if (inCorner(i - p.s + 1, j - p.s + 1, p.s, w.n)) continue;
-    if (cells(i - p.s + 1, j - p.s + 1, p.s).every((c) => !used.has(c) || own.has(c))) out.push([i, j]);
-  }
-  return out;
+  const s = sel.piece ? pieces.find((x) => x.id === sel.piece)?.s : 1;
+  if (!s) return [];
+  return movesFor(w, pieces, used, sel.piece || null).map(([i, j]) => [i + s - 1, j + s - 1]);   // the square its FRONT stands on
 }
 
 function trayHTML(env, w) {

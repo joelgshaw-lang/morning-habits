@@ -277,6 +277,8 @@
     putBack: { done: '↩️ {blocks} back in your pieces.', none: 'That is all the putting back for today.' },
     treasure: 'Something new is shining on the Rock.',
     arrived: 'New pieces: {list}.',
+    /* 29 Nov 2026 (Joel: "the time runs out after three minutes of building"): the children's 3 minutes a day */
+    time: { chip: '⏳ {time}', soon: 'Nearly time to stop building for today.', up: { 6: "Time's up for today. Your pieces will be here tomorrow. You can still walk and look around.", 8: "Time's up for today. Your pieces will be here tomorrow. You can still walk about and look around.", 12: "Time's up for today. Your pieces will be here tomorrow. You can still look around." }, bar: "⏳ Time's up for today", home: '🏠 Home' },
     touch: { notToday: 'That {piece} is not from today. Today\'s pieces show in the tray.', chip: 'Today: {n} left', left: 'You have {n} pieces from today to build with.', none: 'No new pieces yet today. You can look around.', used: "That's today's pieces used. Well done! You can still look around.", head: '☀️ Morning building', over: "That's this morning's building. You can still look around.", done: 'Done' }
   };
   function band(a) { a = +a || 8; return a <= 6 ? 6 : a <= 9 ? 8 : 12; }

@@ -21,8 +21,8 @@ const BAG_CAP = 8;   // pieces a day per child, so ten quick prayers can't build
 
 // The town projects, built one after another. x/y: where the foot of the building stands on the town picture (in %), w: width in %.
 export const PROJECTS = [
-  { id: 'fountain', name: 'Wishing fountain', icon: '⛲', img: 'fountain', x: 50, y: 59, w: 13, need: { gold: 2, silver: 2, gem: 0 },
-    perk: 'Tap the fountain once a day for a little surprise.', open: 'The wishing fountain is splashing! Tap it once a day for a surprise.' },
+  { id: 'fountain', name: 'Splash fountain', icon: '⛲', img: 'fountain', x: 50, y: 59, w: 13, need: { gold: 2, silver: 2, gem: 0 },
+    perk: 'Tap the fountain once a day for a little surprise.', open: 'The splash fountain is splashing! Tap it once a day for a surprise.' },
   { id: 'bakery', name: 'Village bakery', icon: '🥖', img: 't-bakery', x: 18, y: 63, w: 21, need: { gold: 5, silver: 5, gem: 2 },
     perk: 'Bake bread and honey cakes at your market stall.', open: 'The bakery smells amazing! You can bake bread and honey cakes at your market stall now.' },
   { id: 'bandstand', name: 'Bandstand', icon: '🎵', img: 't-bandstand', x: 82, y: 64, w: 17, need: { gold: 8, silver: 8, gem: 4 },
@@ -238,7 +238,72 @@ export function createTown(api) {
           <div><b>${esc(r.name)}</b><small>${inTxt} → sells for 🪙 ${madePrice(f, r.id)} <span class="tw-dim">(the bits are 🪙 ${partsValue(f, r)})</span></small></div>
           <button class="farm-btn small" data-make="${r.id}" ${ok ? '' : 'disabled'}>${locked ? `🔒 Needs the ${projectOf(r.needs).name.toLowerCase()}` : 'Make it!'}</button></div>`;
       }).join('')}</div>
-      ${value ? `<button class="farm-btn sell" data-sellall>Sell everything at my stall for 🪙 ${value}${made.length ? '' : ''}</button>` : ''}`;
+      ${value ? `<button class="farm-btn sell" data-sellall>Sell everything at my stall for 🪙 ${value}${made.length ? '' : ''}</button>` : ''}
+      ${tradePartners(k).length ? '<button class="farm-btn" data-trade>🤝 Trade with my brother or sister</button>'
+        : '<p class="tw-dim">🤝 Trading opens when a brother or sister builds their market stall too.</p>'}`;
+  }
+
+  // ---------- 🤝 trading (29 Nov 2026, Joel's dictated note) ----------
+  // "if they both purchase a stall ... they will have the ability to trade with each other, but the other person would have
+  // to put in their pin code." Farm goods only (Joel chose): anything in the basket, raw or made. No coins, no animals.
+  // The child who opens it chooses what to give and what to get; the other child types their own secret code to agree.
+  const tradePartners = (k) => kids().filter((x) => x.id !== k.id && farmOf(x.id).stall);
+  const basketList = (f) => Object.entries(f.basket || {}).filter(([g, n]) => n > 0 && GOODS[g]);
+  function tradeHTML(k, t) {
+    const head = `<div class="shop-head"><h2>🤝 Trade</h2><button class="farm-btn small" data-close>Close</button></div>`;
+    if (!t.with) return `${head}<p class="star-note">Who do you want to trade with?</p>
+      <div class="tw-trade-who">${tradePartners(k).map((x) => `<button class="farm-btn" data-with="${x.id}">${x.avatar || ''} ${esc(x.name)}</button>`).join('')}</div>`;
+    const o = kids().find((x) => x.id === t.with), mine = farmOf(k.id), theirs = farmOf(o.id);
+    const side = (f, pick, key, empty) => {
+      const list = basketList(f);
+      return list.length ? list.map(([g, n]) => `<div class="tw-trade-row"><span>${GOODS[g].icon}</span><small>${esc(GOODS[g].name || g)} <span class="tw-dim">(has ${n})</span></small>
+        <button class="farm-btn small" data-${key}="${g}" data-d="-1" ${pick[g] ? '' : 'disabled'}>−</button><b>${pick[g] || 0}</b>
+        <button class="farm-btn small" data-${key}="${g}" data-d="1" ${(pick[g] || 0) < n ? '' : 'disabled'}>+</button></div>`).join('') : `<p class="tw-dim">${empty}</p>`;
+    };
+    const sum = (pick) => Object.entries(pick).filter(([, n]) => n > 0).map(([g, n]) => `${n} ${GOODS[g].icon}`).join(' + ');
+    const any = sum(t.give) || sum(t.get);
+    return `${head}<div class="tw-trade">
+      <div><h3>You give ${esc(o.name)}</h3>${side(mine, t.give, 'give', 'Your basket is empty.')}</div>
+      <div><h3>${esc(o.name)} gives you</h3>${side(theirs, t.get, 'get', `${esc(o.name)}'s basket is empty.`)}</div></div>
+      <p class="star-note">${any ? `${sum(t.give) || 'nothing'} ➜ ${esc(o.name)} · ${sum(t.get) || 'nothing'} ➜ you` : 'Tap + to choose what to swap.'}</p>
+      <button class="farm-btn feed" data-agree ${any ? '' : 'disabled'}>🤝 Ask ${esc(o.name)} to agree</button>
+      ${tradePartners(k).length > 1 ? '<button class="farm-btn" data-with="">← Someone else</button>' : ''}`;
+  }
+  function openTrade(k) {
+    const t = { with: null, give: {}, get: {} };
+    if (tradePartners(k).length === 1) t.with = tradePartners(k)[0].id;
+    ctx.speak('Trade with your brother or sister! Choose what to give and what to get. They type their secret code to say yes.', true);
+    const el = overlay(tradeHTML(k, t), async (e) => {
+      if (e.target.closest('[data-close]') || e.target === el) return el.remove();
+      const b = e.target.closest('button');
+      if (!b || b.disabled) return;
+      const ds = b.dataset;
+      if ('with' in ds) { t.with = ds.with || null; t.give = {}; t.get = {}; }
+      for (const key of ['give', 'get']) if (ds[key]) {
+        const f = farmOf(key === 'give' ? k.id : t.with), g = ds[key];
+        t[key][g] = Math.max(0, Math.min(f.basket[g] || 0, (t[key][g] || 0) + Number(ds.d)));
+      }
+      if ('agree' in ds) {
+        const o = kids().find((x) => x.id === t.with);
+        if (!o || !ctx.askKidCode) return;
+        if (!(await ctx.askKidCode(o.id, `to say yes to ${k.name}'s trade`))) { ctx.speak(`No trade this time.`, true); return; }
+        const mine = farmOf(k.id), theirs = farmOf(o.id);
+        // Check again: both baskets must still have everything.
+        const okGive = Object.entries(t.give).every(([g, n]) => (mine.basket[g] || 0) >= n);
+        const okGet = Object.entries(t.get).every(([g, n]) => (theirs.basket[g] || 0) >= n);
+        if (!okGive || !okGet) { ctx.speak('Something changed in a basket. Choose again.', true); t.give = {}; t.get = {}; }
+        else {
+          for (const [g, n] of Object.entries(t.give)) if (n > 0) { mine.basket[g] -= n; theirs.basket[g] = (theirs.basket[g] || 0) + n; }
+          for (const [g, n] of Object.entries(t.get)) if (n > 0) { theirs.basket[g] -= n; mine.basket[g] = (mine.basket[g] || 0) + n; }
+          save(); sound('coins'); ctx.chime();
+          ctx.speak(`You traded with ${o.name}! Thank you for sharing.`, true);
+          el.remove(); ctx.renderKid();
+          return;
+        }
+      }
+      el.querySelector('.farm-sheet').innerHTML = tradeHTML(k, t);
+    });
+    el.classList.add('shop');
   }
   function openStall(k) {
     const f = farmOf(k.id);
@@ -257,6 +322,7 @@ export function createTown(api) {
         el.querySelector('.farm-sheet').innerHTML = stallHTML(k);
         return;
       }
+      if (e.target.closest('[data-trade]')) { el.remove(); return openTrade(k); }
       if (e.target.closest('[data-sellall]')) {
         const g = farmOf(k.id);
         const value = Object.entries(g.basket).filter(([, n]) => n > 0).reduce((s, [id, n]) => s + (RECIPES.some((r) => r.id === id) ? madePrice(g, id) : priceOf(g, id)) * n, 0);
@@ -355,10 +421,10 @@ export function createTown(api) {
     el?.classList.remove('bounce'); void el?.offsetWidth; el?.classList.add('bounce');
     const f = farmOf(k.id);
     if (id === 'fountain') {
-      if (f.wishDay === today()) return ctx.speak('Splash! You already made a wish today. Come back tomorrow!', true);
+      if (f.wishDay === today()) return ctx.speak('Splash! You already had your surprise today. Come back tomorrow!', true);
       f.wishDay = today();
       const decor = ['🌻', '🌷', '🎃', '🪁', '🌳', '🍄'].filter((d) => !f.decor.includes(d));
-      if (decor.length && Math.random() < 0.25) { const d = decor[Math.floor(Math.random() * decor.length)]; f.decor.push(d); ctx.toast(`⛲ Your wish came true: a ${d} for your farm!`); ctx.speak('Your wish came true! Something pretty for your farm!', true); }
+      if (decor.length && Math.random() < 0.25) { const d = decor[Math.floor(Math.random() * decor.length)]; f.decor.push(d); ctx.toast(`⛲ Splash! A surprise for your farm: a ${d}!`); ctx.speak('Splash! A surprise! Something pretty for your farm!', true); }
       else { f.sold += 2; ctx.toast('⛲ Splash! A lucky 🪙 2!'); ctx.speak('Splash! You found 2 lucky coins!', true); }
       save(); sound('coins'); ctx.renderKid();
       return;

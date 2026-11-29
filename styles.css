@@ -1117,6 +1117,16 @@ button.w2-it { pointer-events: auto; cursor: pointer; }
 .qk-grid button small { font-size: 14px; font-weight: 800; }
 .qk-grid.good button { background: #dcfce7; }
 .qk-grid.hard button { background: #fee2e2; }
+/* 29 Nov 2026: the coins sheet opens on two big choices first (Joel: the long list was overwhelming) */
+.qk-choose { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 10px 0 12px; }
+.qk-big { min-height: 150px; border: 0; border-radius: 20px; font: inherit; font-size: 34px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; box-shadow: var(--shadow); color: #1f2430; }
+.qk-big b { font-size: 22px; font-weight: 900; }
+.qk-big small { font-size: 18px; letter-spacing: 1px; opacity: .85; }
+.qk-big.good { background: #dcfce7; }
+.qk-big.hard { background: #fee2e2; }
+.qk-step { display: flex; align-items: center; justify-content: flex-start; gap: 14px; margin: 6px 0; font-size: 20px; }
+.qk-step .farm-btn { flex: 0 0 auto; width: auto; margin: 0; }
+.qk-waitline { display: block; width: 100%; margin: 12px 0 6px; padding: 10px 14px; border: 0; border-radius: 14px; background: #fef3c7; font: inherit; font-weight: 800; text-align: left; }
 .qk-ov .farm-sheet { max-height: 92vh; overflow-y: auto; text-align: left; }
 .qk-check-btn { background: #312e81; color: #fff; }
 .gk-rock { margin-left: 8px !important; }
@@ -1427,3 +1437,15 @@ button.w2-it { pointer-events: auto; cursor: pointer; }
 /* (26 Nov 2026) iPad held upright: the painted field had no fixed height there, so its square size (container height units) came out as 0
    and every picture on the farm shrank to nothing. A fixed height fixes it for the farm and the town. */
 @media (max-width: 900px), (orientation: portrait) { .field.w2, .field.tw { flex: none; height: max(340px, 44vh); } }
+
+/* 29 Nov 2026: 🤝 trading at the market stall */
+.tw-trade-who { display: flex; flex-wrap: wrap; gap: 10px; margin: 10px 0; }
+.tw-trade { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
+.tw-trade h3 { margin: 6px 0; font-size: 17px; }
+.tw-trade-row { display: flex; align-items: center; gap: 8px; margin: 6px 0; padding: 4px 8px; border-radius: 12px; background: #f6f3ee; }
+.tw-trade-row span { font-size: 26px; flex: 0 0 auto; }
+.tw-trade-row small { flex: 1 1 auto; min-width: 0; font-weight: 800; line-height: 1.2; }
+.tw-trade-row small .tw-dim { display: block; font-weight: 600; }
+.tw-trade-row .farm-btn.small { flex: 0 0 auto; width: 44px; min-width: 44px; height: 44px; padding: 0; margin: 0; font-size: 22px; }
+.tw-trade-row b { width: 24px; text-align: center; font-size: 19px; flex: 0 0 auto; }
+@media (max-width: 700px) { .tw-trade { grid-template-columns: 1fr; } }

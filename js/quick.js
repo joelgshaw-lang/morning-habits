@@ -51,28 +51,45 @@ export function createQuick(ctx) {
   }
 
   // The front-board sheet: pick an amount and a moment. No PIN; it waits for the night check.
+  // 29 Nov 2026 (Joel: "a huge long list ... a bit overwhelming ... at least have that as a drop-down"): the sheet now
+  // opens on two big choices, Good moment or Hard moment, and only then shows that one list. What's waiting tonight
+  // folds into one line that opens when tapped.
   function openAdd(id) {
     const k = ctx.kid(id);
     amount = 2; // never carry an amount over from another child
-    const draw = () => `<h2>${k.avatar} ${esc(k.name)}: coins</h2>
-      <p class="pf-note">A grown-up checks these tonight with the PIN.</p>
-      <div class="qk-amounts">${AMOUNTS.map((a) => `<button class="${a === amount ? 'on' : ''}" data-amt="${a}">🪙 ${a}</button>`).join('')}</div>
-      <h3>➕ Good moment</h3><div class="qk-grid good">${GOOD.map((g) => `<button data-good="${g.id}">${g.icon}<small>${esc(g.label)}</small></button>`).join('')}</div>
-      <h3>➖ Hard moment</h3><div class="qk-grid hard">${HARD.map((h) => `<button data-hard="${h.id}">${h.icon}<small>${esc(h.label)}</small></button>`).join('')}</div>
-      ${waitingFor(id).length ? `<h3>⏳ Waiting for tonight</h3>${waitingFor(id).map(rowHTML(false)).join('')}` : ''}
-      <button class="farm-btn small" data-c="close">Done</button>`;
+    let pick = null, showWait = false;
+    const waitHTML = () => {
+      const w = waitingFor(id);
+      if (!w.length) return '';
+      return `<button class="qk-waitline" data-wait="1">⏳ ${w.length} waiting for tonight ${showWait ? '▴' : '▾'}</button>${showWait ? w.map(rowHTML(false)).join('') : ''}`;
+    };
+    const draw = () => {
+      const head = `<h2>${k.avatar} ${esc(k.name)}: coins</h2>`;
+      if (!pick) return `${head}<p class="pf-note">A grown-up checks these tonight with the PIN.</p>
+        <div class="qk-choose"><button class="qk-big good" data-pick="good">➕<b>Good moment</b><small>${GOOD.map((g) => g.icon).join(' ')}</small></button>
+        <button class="qk-big hard" data-pick="hard">➖<b>Hard moment</b><small>${HARD.map((h) => h.icon).join(' ')}</small></button></div>
+        ${waitHTML()}<button class="farm-btn small" data-c="close">Done</button>`;
+      const good = pick === 'good';
+      return `${head}<div class="qk-step"><button class="farm-btn small" data-pick="">← Back</button><b>${good ? '➕ Good moment' : '➖ Hard moment'}</b></div>
+        <div class="qk-amounts">${AMOUNTS.map((a) => `<button class="${a === amount ? 'on' : ''}" data-amt="${a}">🪙 ${a}</button>`).join('')}</div>
+        ${good ? `<div class="qk-grid good">${GOOD.map((g) => `<button data-good="${g.id}">${g.icon}<small>${esc(g.label)}</small></button>`).join('')}</div>`
+          : `<div class="qk-grid hard">${HARD.map((h) => `<button data-hard="${h.id}">${h.icon}<small>${esc(h.label)}</small></button>`).join('')}</div>`}
+        ${waitHTML()}<button class="farm-btn small" data-c="close">Done</button>`;
+    };
     const el = ctx.sheet(draw(), async (e) => {
       const b = e.target.closest('button');
       if (!b) return;
       const ds = b.dataset;
       if (ds.c === 'close') return el.remove();
+      if ('pick' in ds) { pick = ds.pick || null; amount = 2; }
+      if (ds.wait) showWait = !showWait;
       if (ds.amt) amount = Number(ds.amt);
       if (ds.good || ds.hard) {
         const m = ds.good ? GOOD.find((g) => g.id === ds.good) : HARD.find((h) => h.id === ds.hard);
         list().push({ id: `q${Date.now().toString(36)}`, kidId: id, kind: m.id, icon: m.icon, label: m.label, fruit: m.fruit, material: m.material,
           n: ds.good ? amount : -amount, t: ctx.clock.now().toISOString(), status: 'waiting' });
         await save();
-        // 24 Nov 2026 (Joel): the sheet stays open so several can be logged in a row (e.g. kind words, kind words).
+        // 24 Nov 2026 (Joel): the sheet stays open (on the same list) so several can be logged in a row.
         el.querySelector('.farm-sheet').innerHTML = draw();
         ctx.renderKid();
         return bigMoment(k, m, !!ds.good);

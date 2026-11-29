@@ -102,7 +102,27 @@ export const SELL = { chicken: 20, duck: 20, lizard: 20, snake: 20, croc: 20, ko
   platypus: 60, echidna: 60, kookaburra: 60, wombat: 80, koala: 100, roo: 120,
   crab: 80, turtle: 70, squid: 70, puffer: 70, octopus: 70, manta: 150 };
 // "hen" reads better than "chicken" when saying goodbye.
-export const sellPrice = (a) => (a.paid > 0 ? Math.max(5, Math.floor((a.paid * SELL_SHARE) / 5) * 5) : SELL[a.type]);
+// 29 Nov 2026 (Joel): "when you buy a rare egg or a mystery egg, once the animals grow up they should be able to sell for more
+// than what they purchased the egg for, and a few in there that are really particularly special ones, and some that are just a
+// little bit special." So every animal hatched from a BOUGHT mystery egg (shop or mystery box), rare egg or the treasure chest's
+// rare egg is special (a.special, decided by chance when it hatches): most are ⭐ Special and sell for a third more than the egg,
+// about 1 in 8 is ✨ Very special and sells for 2½ times the egg. Mystery egg 🪙 30 → 40 or 75 · mystery box egg 45 → 60 or 115
+// · rare egg 90 → 120 or 225 · treasure chest egg 300 → 400 or 750. Free eggs (the starter gift, rainbow eggs, the nest) and
+// everything else keep the rule above: always less than it cost. Animals saved before today have no a.special, so nothing changes for them.
+export const SPECIAL = {
+  1: { badge: '⭐', word: 'Special!', times: 4 / 3 },
+  2: { badge: '✨', word: 'Very special!', times: 2.5 },
+};
+const SPECIAL_EGGS = new Set(['mystery', 'rare', 'treasure']);
+const VERY_SPECIAL_CHANCE = 1 / 8;
+const specialOf = (a) => (a.special && a.paid > 0 && SPECIAL[a.special]) || null;
+export const sellPrice = (a) => {
+  const sp = specialOf(a);
+  if (sp) return Math.ceil((a.paid * sp.times) / 5) * 5;
+  return a.paid > 0 ? Math.max(5, Math.floor((a.paid * SELL_SHARE) / 5) * 5) : SELL[a.type];
+};
+// The little badge in front of a special animal's name (⭐ or ✨), or nothing.
+const badgeOf = (a) => (specialOf(a) ? `${specialOf(a).badge} ` : '');
 // What each egg costs, so a hatched animal knows what was paid for it.
 const EGG_PAID = { turkey: 60, mystery: 30, rare: 90, dino: 1500, bush: 150, pool: 150, treasure: 300, rainbow: 0 };
 const animalWord = (type) => (type === 'chicken' ? 'hen' : KINDS[type].name.toLowerCase());
@@ -120,11 +140,11 @@ function byeWords(type) {
 export const SHOP = [
   // Selling a grown animal: the child picks which one next. Only shows when they have a grown animal.
   { id: 'sell', sell: true, icon: '👋', name: 'Sell an animal', price: 0, level: 1, does: 'Choose a grown animal to go to a happy new farm, and get coins for it.' },
-  { id: 'egg', icon: '🥚', name: 'Mystery egg', price: 30, level: 1, does: "Hatch it to see what's inside! Usually a chicken… sometimes a duck, a lizard, a cheeky snake, a crocodile, a Komodo dragon… or, very rarely, a dinosaur!" },
+  { id: 'egg', icon: '🥚', name: 'Mystery egg', price: 30, level: 1, does: "Hatch it to see what's inside! Usually a chicken… sometimes a duck, a lizard, a cheeky snake, a crocodile, a Komodo dragon… or, very rarely, a dinosaur! Every animal inside is ⭐ special (a few are ✨ very special): grown up, it sells for more than the egg cost!" },
   { id: 'repair', icon: '🪵', name: 'Fix the fence', price: 10, level: 1, does: 'Keeps the fox out for another week.' },
   { id: 'veg', icon: '🥕', name: 'Vegetable patch', price: 60, stars: 5, level: 1, building: true, does: 'Grows carrots and greens: 2 free feeds every day you feed your animals.' },
   { id: 'coop', icon: '🛖', name: 'Chicken coop', price: 100, stars: 10, level: 1, building: true, does: 'A cosy home for your hens: room for 4 more small animals, and the fox can never take a hen from the coop.' },
-  { id: 'rareegg', icon: '💎', name: 'Rare egg', price: 90, stars: 5, level: 2, does: 'A sparkly egg with rarer animals: ducks, lizards, snakes, crocodiles, a rare Komodo dragon… and a 1 in 20 chance of a dinosaur!' },
+  { id: 'rareegg', icon: '💎', name: 'Rare egg', price: 90, stars: 5, level: 2, does: 'A sparkly egg with rarer animals: ducks, lizards, snakes, crocodiles, a rare Komodo dragon… and a 1 in 20 chance of a dinosaur! Every animal inside is ⭐ special (a few are ✨ very special): grown up, it sells for more than the egg cost!' },
   { id: 'box', icon: '🎁', name: 'Mystery box', price: 45, level: 2, does: 'Food, an egg, golden corn, a lamb, a decoration… or even a calf!' },
   { id: 'treasure', icon: '💰', name: 'Treasure chest', price: 300, stars: 20, level: 3, does: 'Bigger surprises: a rare egg (maybe a Komodo dragon!), a calf, a piglet, two rainbow eggs to hatch, or golden corn for every baby.' },
   { id: 'lamb', icon: '🐑', name: 'Lamb', price: 150, stars: 15, level: 2, does: 'Feed it and it grows wool to shear and sell.' },
@@ -739,7 +759,7 @@ export function createFarm(ctx) {
       else note = a.type === 'croc' || a.type === 'komodo' ? '🛡️ Guard' : a.type === 'snake' ? '🐭 Mouse catcher' : a.type === 'turkey' ? '🦃 Turkey eggs' : '🐛 Bug hunter';
       return `<button class="pal ${hungry ? 'hungry' : ''}" data-action="farm-tap" data-id="${a.id}">
         ${animalArt(a.type, big, a.wool || 0, moodOf(a))}
-        <b>${k.who || (big ? k.name : k.baby)}</b>
+        <b>${badgeOf(a)}${k.who || (big ? k.name : k.baby)}</b>
         <span class="pal-bar"><i style="width:${Math.round(bar * 100)}%"></i></span>
         <small>${hungry ? '🍽️ Hungry' : note}</small></button>`;
     }).join('')}</div>`;
@@ -1042,8 +1062,14 @@ export function createFarm(ctx) {
       if (type === 'dino' && !roomFor(f, 'dino')) type = 'croc';
       // Saved before the animation, so closing the app mid-hatch never loses the animal or the coins.
       const a = { id: f.nextId++, type, growth: 0, paid };
+      if (SPECIAL_EGGS.has(kind) && !gift && paid > 0) a.special = Math.random() < VERY_SPECIAL_CHANCE ? 2 : 1;   // 29 Nov 2026, see SPECIAL
       f.animals.push(a);
       save();
+      // The special line on the reveal, and the words read aloud.
+      const sp = specialOf(a);
+      const spHTML = sp ? `<div class="rare" style="margin-top:6px;${a.special === 2 ? 'background:linear-gradient(90deg,#f59e0b,#facc15,#fde047);color:#422006' : 'background:#fde68a;color:#422006'}">${sp.badge} ${sp.word}</div>
+        <p><b>When it grows up, it sells for 🪙 ${sellPrice(a)}.</b> That's more than the egg cost!</p>` : '';
+      const spSay = sp ? ` ${a.special === 2 ? 'Wow! A very special one!' : 'A special one!'} When it grows up, it sells for ${sellPrice(a)} coins. That's more than the egg cost!` : '';
       ctx.speak(`${title} Tap it three times to crack it open!`);
       const el = overlay(`
         <h2>${title}</h2><p>Tap it 3 times to crack it open!</p>
@@ -1061,11 +1087,11 @@ export function createFarm(ctx) {
               <div class="snake-stage"><div class="snake-pop">${snakeArt()}</div></div>
               <div class="rare">${KINDS.snake.rare}</div>
               <h2>Ssssurprise! A baby snake!</h2>
-              <p>It wiggled out and said “ssss!” It's staying on your farm. ${KINDS.snake.perk}</p>
+              <p>It wiggled out and said “ssss!” It's staying on your farm. ${KINDS.snake.perk}</p>${spHTML}
               <button class="farm-btn" data-done>Ha ha! 😄</button>`;
             SOUNDS.boing();
             setTimeout(() => SOUNDS.hiss(), 700);
-            ctx.speak(`Sssssurprise! A baby snake! It's staying on your farm. ${KINDS.snake.perk}`);
+            ctx.speak(`Sssssurprise! A baby snake! It's staying on your farm. ${KINDS.snake.perk}${spSay}`);
             el.addEventListener('click', (ev) => { if (ev.target.closest('[data-done]')) { el.remove(); resolve(a); } });
           }, 350);
           return;
@@ -1077,7 +1103,7 @@ export function createFarm(ctx) {
               <div class="rare">${GROUP_NAME[k.group]}</div>
               <div class="reveal-animal">${animalArt(type, false, 0, 'happy')}</div>
               <h2>${k.full} hatched!</h2>
-              <p>${k.fact} ${k.about}</p>
+              <p>${k.fact} ${k.about}</p>${spHTML}
               <button class="farm-btn" data-done>Hello, ${k.who}! 💛</button>`;
             SOUNDS[k.sound]();
             ctx.burst(el.querySelector('.reveal-animal'), 24);
@@ -1091,11 +1117,11 @@ export function createFarm(ctx) {
             ${k.rare ? `<div class="rare">${k.rare}</div>` : ''}
             <div class="reveal-animal">${animalArt(type, false)}</div>
             <h2>It's a ${k.baby.toLowerCase()}!</h2>
-            <p>${k.perk || `Feed it every day and it grows into a ${k.name.toLowerCase()}.`}</p>
+            <p>${k.perk || `Feed it every day and it grows into a ${k.name.toLowerCase()}.`}</p>${spHTML}
             <button class="farm-btn" data-done>Yay! 🎉</button>`;
           SOUNDS[k.sound]();
-          ctx.burst(el.querySelector('.reveal-animal'), k.rare ? 30 : 16);
-          ctx.speak(`It's a ${k.baby.toLowerCase()}! ${k.rare || ''} ${k.perk || ''}`);
+          ctx.burst(el.querySelector('.reveal-animal'), a.special === 2 ? 40 : k.rare ? 30 : 16);
+          ctx.speak(`It's a ${k.baby.toLowerCase()}! ${k.rare || ''} ${k.perk || ''}${spSay}`);
           el.addEventListener('click', (ev) => { if (ev.target.closest('[data-done]')) { el.remove(); resolve(a); } });
         }, 350);
       });
@@ -1331,7 +1357,7 @@ export function createFarm(ctx) {
     ctx.speak('Which animal will go to a happy new farm? Tap one.', true);
     const el = overlay(`<h2>Which animal?</h2><p>Tap the one that will go to a happy new farm.</p>
       <div class="pals" style="flex-wrap:wrap;justify-content:center;overflow:visible">${list.map((a) => `
-        <button class="pal" data-pick="${a.id}">${animalArt(a.type, true, a.wool || 0, 'happy')}<b>${KINDS[a.type].who || KINDS[a.type].name}</b><small>+ 🪙 ${sellPrice(a)}</small></button>`).join('')}</div>
+        <button class="pal" data-pick="${a.id}">${animalArt(a.type, true, a.wool || 0, 'happy')}<b>${badgeOf(a)}${KINDS[a.type].who || KINDS[a.type].name}</b><small>+ 🪙 ${sellPrice(a)}</small></button>`).join('')}</div>
       <button class="farm-btn" data-close>Keep them all 💛</button>`, (e) => {
       if (e.target.closest('[data-close]') || e.target === el) return el.remove();
       const b = e.target.closest('[data-pick]');
@@ -1477,8 +1503,10 @@ export function createFarm(ctx) {
     if (!grown(a)) status += ` Growing: ${a.growth} of ${kind.grow}.`;
     if (a.type === 'sheep' && grown(a)) status += ` Wool: ${a.wool || 0} of 3.`;
     if (kind.perk && grown(a)) status += ` ${kind.perk}`;
+    const sp = specialOf(a);
+    if (sp) status += ` ${sp.word} ${grown(a) ? 'It sells' : 'When it grows up, it sells'} for ${sellPrice(a)} coins.`;
     ctx.speak(`${name}. ${status}`);
-    ctx.toast(`${grown(a) ? kind.icon : kind.babyIcon} <b>${name}</b>: ${esc(status)}`);
+    ctx.toast(`${grown(a) ? kind.icon : kind.babyIcon} <b>${badgeOf(a)}${name}</b>: ${esc(status)}`);
   }
 
   function shopHTML(k) {

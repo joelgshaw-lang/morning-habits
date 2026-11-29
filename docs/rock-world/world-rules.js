@@ -44,6 +44,7 @@
     lossEvery: { 6: 4, 8: 2, 12: 2 },   // 27 Nov 2026 (Joel): keep some loss; words say "broke in the fall", never "burned"                 // 28 Nov 2026: of the blocks a fire or storm knocks down, every 4th (age 6) or every 2nd is lost for good ("he will suffer loss", 1 Cor 3:15); the rest can be put back
     practiceFirstFire: true,                          // a child's first fire burns hay but nothing falls
     homeMinCells: 4,                                  // a home needs at least 4 squares inside
+    buildSecs: 180,                                   // 29 Nov 2026 (Joel): 3 minutes of building a day in the children's game
     putBackPerDay: 12, bigPile: { over: 16, perDay: 20 },
     gems: ['l', 'j', 'p', 't', 'k', 'b', 'f', 'e', 'r'],
     recipes: [
@@ -171,6 +172,7 @@
     if (kind === 'Y') blk.f = (s.focus && focusOf(s.focus.id) || { f: 'f' }).f;   // a fruit stone glows in its habit's colour
     if (y === 0 && ground(s, x, z) === 'rock') blk.r = 1;   // laid on the rock: it stays on the rock even if sand drifts over later (round 4)
     s.b[k] = blk; var grow = GOODPTS[kind] ? bump(s, 1) : []; s.today.laid = (s.today.laid || 0) + 1; var lk = s.today.laidK || (s.today.laidK = {}); lk[kind] = (lk[kind] || 0) + 1;
+    if (opt && opt.minute) { var mk = s.today.minK || (s.today.minK = {}); mk[kind] = (mk[kind] || 0) + 1; }   // laid in the morning minute
     if (kind === 'D') s.b[key(x, y + 1, z)] = { t: 'd', d: s.day };
     if (ground(s, x, z) === 'sand' && !s.toldSand) { s.toldSand = s.day; events.push({ kind: 'sandLesson' }); }
     return { ok: true, key: k, events: events.concat(grow, checkMiles(s)) };
@@ -323,8 +325,16 @@
     if (r.ok && r.moved) s.today.got = (s.today.got || 0) + r.moved;
     return r;
   }
-  function todayLeft(s) { return Math.max(0, (s.today.got || 0) - (s.today.laid || 0)); }
-  function todayLeftKind(s, k) { var g = (s.today.gotK || {})[k] || 0, l = (s.today.laidK || {})[k] || 0; return Math.max(0, Math.min(g - l, count(s, k), todayLeft(s))); }
+  /* the morning minute: today's pieces still in the tray. 29 Nov 2026 (Joel: "they lose the ability ... to pick it up"): blocks laid
+     outside the minute (the carried-over pile from Build on the Rock, yesterday's leftovers) no longer use up today's pieces. Only
+     pieces laid in the minute itself (today.minK) count against today; the tray count still caps it, so today's pieces laid in the
+     ordinary building are not offered twice. */
+  function todayLeftKind(s, k) { var g = (s.today.gotK || {})[k] || 0, l = (s.today.minK || {})[k] || 0; return Math.max(0, Math.min(g - l, count(s, k))); }
+  function todayLeft(s) { return Object.keys(s.today.gotK || {}).reduce(function (n, k) { return n + todayLeftKind(s, k); }, 0); }
+  /* the children's building time (29 Nov 2026, Joel: "the time runs out after three minutes of building"): seconds used today, kept
+     in s.today so a new day (3am) starts fresh and closing and opening the game never resets it */
+  function buildLeft(s) { return Math.max(0, CONFIG.buildSecs - (s.today.buildSec || 0)); }
+  function spendBuild(s, sec) { if (!(sec > 0)) return buildLeft(s); s.today.buildSec = Math.min(CONFIG.buildSecs, (s.today.buildSec || 0) + Math.min(sec, 30)); return buildLeft(s); }   // at most 30 s at a time (a sleeping iPad never eats the day)
   function addItem0(s, it, rng) {
     var kind = it && it.kind, n = CONFIG.blocksPerAct, cap = CONFIG.dailyCap, t = s.today;
     var free = !!(it && (it.practice || it.from === 'prayer' || it.from === 'goal'));
@@ -842,7 +852,7 @@
 
   return { CONFIG: CONFIG, SOLID: SOLID, CUBE: CUBE, FURN: FURN, TRAY_KINDS: TRAY_KINDS, key: key, un: un, ageBand: ageBand,
     fresh: fresh, ground: ground, onPlot: onPlot, rockHalf: rockHalf, MATERIALS: MATERIALS, count: count, trayTotal: trayTotal, canPlace: canPlace, place: place, pickUp: pickUp,
-    canMake: canMake, make: make, swapIn: swapIn, planCells: planCells, planOf: planOf, canBuyPlan: canBuyPlan, buyPlan: buyPlan, usePlan: usePlan, clearPlan: clearPlan, planStatus: planStatus, planSpot: planSpot, addItem: addItem, todayLeft: todayLeft, todayLeftKind: todayLeftKind, canLift: canLift, landHay: landHay, forgive: forgive, sorry: sorry, sorryArea: sorryArea, heartList: heartList, spreadMould: spreadMould, mouldSoon: mouldSoon, rightOwed: rightOwed, setFocus: setFocus, nailDay: nailDay, focusOf: focusOf, cutsOpen: cutsOpen, planMake: planMake, canPlan: canPlan, held: held, platformState: platformState, fillPlatform: fillPlatform, fillArea: fillArea, rightArea: rightArea, propArea: propArea, forgiveArea: forgiveArea, weakState: weakState, crackLevel: crackLevel, canProp: canProp, prop: prop, fillBrace: fillBrace, areaCount: areaCount, putBack: putBack, putBackLeft: putBackLeft,
+    canMake: canMake, make: make, swapIn: swapIn, planCells: planCells, planOf: planOf, canBuyPlan: canBuyPlan, buyPlan: buyPlan, usePlan: usePlan, clearPlan: clearPlan, planStatus: planStatus, planSpot: planSpot, addItem: addItem, todayLeft: todayLeft, todayLeftKind: todayLeftKind, buildLeft: buildLeft, spendBuild: spendBuild, canLift: canLift, landHay: landHay, forgive: forgive, sorry: sorry, sorryArea: sorryArea, heartList: heartList, spreadMould: spreadMould, mouldSoon: mouldSoon, rightOwed: rightOwed, setFocus: setFocus, nailDay: nailDay, focusOf: focusOf, cutsOpen: cutsOpen, planMake: planMake, canPlan: canPlan, held: held, platformState: platformState, fillPlatform: fillPlatform, fillArea: fillArea, rightArea: rightArea, propArea: propArea, forgiveArea: forgiveArea, weakState: weakState, crackLevel: crackLevel, canProp: canProp, prop: prop, fillBrace: fillBrace, areaCount: areaCount, putBack: putBack, putBackLeft: putBackLeft,
     stands: stands, fallSets: fallSets, isFireNight: isFireNight, nightsToFire: nightsToFire, stormDue: stormDue, fireReady: fireReady,
     fire: fire, storm: storm, night: night, endDay: endDay, startDay: startDay, nextDay: nextDay,
     isWall: isWall, house: house, checkMiles: checkMiles, nextStep: nextStep, level: level, summary: summary };

@@ -7,7 +7,7 @@ import { createQuick } from './quick.js';
 import { createGrow } from './grow.js';
 import { fruitById } from './fruits.js';
 import { createFarm } from './farm.js';
-import { askPin } from './pinpad.js';
+import { askPin, grownPinOk } from './pinpad.js';
 import { utterance } from './voice.js';
 import { initFruit, openFruitTime, skipFruitToday, runNightFruit, nightGrowth, fruitTileHTML, fruitBadgeHTML, sayBadge, fruitOfWeek } from './fruit.js';
 
@@ -143,6 +143,7 @@ const farm = createFarm({
   speak: (...a) => speak(...a), unlockAudio: () => unlockAudio(), tone: (fn) => tone(fn), pop: (...a) => pop(...a),
   chime: () => chime(), burst: (...a) => burst(...a), toast: (h) => toast(h), renderKid: () => renderKid(), sessionText: () => sessionText(),
   stars: (id) => state.sum?.stars?.[id] || 0, worked: (id) => workedToday(kid(id), state.days?.[id]),
+  askKidCode: (...a) => askKidCode(...a),   // 29 Nov 2026: trading at the market stall (the other child agrees with their code)
 });
 // "Your animals work as hard as you do": the farm only produces on days a routine is finished
 // (all morning jobs, or all after-dinner jobs) or at least two extra jobs were done.
@@ -366,14 +367,14 @@ let grownUntil = 0;
 
 async function grownUp(note, grace = false) {
   if (grace && Date.now() < grownUntil) return true;
-  // Same grown-up PIN as the mine uses (GROWN_PIN in config.js).
-  const ok = !!(await askPin({ title: 'Enter the grown-up PIN', note: `👨‍👩‍👧 Grown-ups only · ${note}`, expect: GROWN_PIN, length: GROWN_PIN.length }));
+  // The grown-up PIN: GROWN_PIN in config.js, or the one set in Grown-ups → Settings → App (kept on this device).
+  const ok = !!(await askPin({ title: 'Enter the grown-up PIN', note: `👨‍👩‍👧 Grown-ups only · ${note}`, expect: (c) => grownPinOk(c, GROWN_PIN), length: GROWN_PIN.length }));
   if (ok && grace) grownUntil = Date.now() + 60000;
   return ok;
 }
 
 // The child's own code (made the first time). Returns true if they got it right.
-async function askKidCode(id) {
+async function askKidCode(id, why = 'to open your farm') {
   const k = kid(id);
   const pins = readJSON('kidPins', {});
   if (readAloudOn(id)) speak(pins[id] ? `Hi ${k.name}! Type your secret code to open your farm.` : `Hi ${k.name}! Make a secret code with 4 numbers.`, true);
@@ -384,13 +385,13 @@ async function askKidCode(id) {
     writeJSON('kidPins', pins);
     return true;
   }
-  const r = await askPin({ title: `Hi ${esc(k.name)}! Type your secret code`, note: `${k.avatar || ''} to open your farm`, color: k.color, expect: pins[id], forgot: true });
+  const r = await askPin({ title: `Hi ${esc(k.name)}! Type your secret code`, note: `${k.avatar || ''} ${esc(why)}`, color: k.color, expect: pins[id], forgot: true });
   if (r === 'forgot') {
     if (!(await grownUp(`reset ${k.name}'s code`))) return false;
     delete pins[id];
     writeJSON('kidPins', pins);
     toast(`Code cleared. ${esc(k.name)} can make a new one.`);
-    return askKidCode(id);
+    return askKidCode(id, why);
   }
   return !!r;
 }

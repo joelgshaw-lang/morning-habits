@@ -1,6 +1,27 @@
 # Morning Habits app: status
 
-Updated 27 Nov 2026 (app v84 LIVE: 🌍 Rock World is now the children's building; each child's blocks from Build on the Rock are copied in on their first open; the old game is kept and still gets every piece; switch back in Grown-ups → App). Next: Joel opens the app twice on the iPad, then each child taps their building.
+Updated 29 Nov 2026 (app v85 LIVE, pushed 29 Nov on Joel's yes: Joel's 14 kids-app voice notes from 27 to 29 Nov. Rock World fixes, farm fixes, simpler coins sheet, trading, change PIN, splash fountain). Next: Joel opens the app twice on the iPad so the update loads, then tries Rock World and the farm. Kids pick their new farmer (1 to 4) on https://claude.ai/artifact/1UWdBtZFG5vdZCQe4JRVTU.
+(Before: 27 Nov 2026, app v84 LIVE: 🌍 Rock World is now the children's building.)
+
+### 🛠️ Voice-note fixes (29 Nov 2026, app v85, LIVE)
+From the 29 Nov triage sweep (Triage/sweep-2026-11-29/voice-notes.md). Tested in a scratch copy of the app (sw.js VERSION is v85).
+- **Rock World** (docs/rock-world, script tags ?v=30, 76 rules tests pass, selfCheck 21/21, screenshots in docs/rock-test/fixes-2026-11-29/):
+  - ⏳ 3 minutes of building a day per child in live mode (saved per day, resets at 3am, a gap counts at most 30 s). Chip in the top bar; when it's up, Walk/look/heart list still work and pieces still arrive. Morning minute unchanged.
+  - Windows (and stained glass) tapped on a block's top now sit on top, so they build on upper layers.
+  - Pictures: plans menu (bigger 3D drawings), Make menu and the tray all have little pictures.
+  - Builder: stands upright (no more head in the wall), checks shoulders against walls; doors swing open as he comes and close after (tap to open/shut); knob both sides; ⤴️ Jump button plus an auto-hop when stuck on a 1–2 high step. He looks a little shorter from the high view.
+  - See-through: only the roof near the builder goes see-through (38%), weak blocks never; trees dissolve where they hide the plot or the builder.
+  - Gold/silver/gems "can't pick up" bug: blocks carried over from the old game used up today's pieces in the morning minute. Now only pieces laid in the minute count.
+  - Wood/hay/chaff "not appearing": the inbox works; they were hidden by the old roof see-through (fixed). Chaff only comes from the test button.
+  - For Joel to know: at most 2 hard-moment blocks a day at age 6 (3 at 8 and 12), extras dropped quietly; a missed fire night can burn new weak blocks right on opening.
+- **Farm** (js/farm.js, js/farm-world.js, 5 pictures re-cut; screenshots in docs/farm-fixes-2026-11-29/):
+  - Bush forest, hill, wildflowers, beach, paddock no longer float (soil edge cut, ground offset lowered).
+  - Flowers and decorations never land on the path, river, trees or wall (LAWN map per land) and keep a square clear of animals (two for big ones). Old farms fix themselves on first open.
+  - Bought mystery / box / rare / treasure-chest eggs hatch ⭐ Special (about ⅓ more than the egg) or ✨ Very special (1 in 8, 2½ times). Rare egg 🪙 90 sells for 120 or 225. Old animals unchanged.
+  - For Joel to decide: rainbow/free eggs special too? 1 in 8 right? (Not urgent.)
+- **App:** 🪙± coins sheet opens on two big buttons (Good moment / Hard moment), then only that list; "waiting" folds into one line (js/quick.js). 🤝 Trading at the market stall, farm goods only, the other child types their secret code (js/town.js; askKidCode now takes a reason). 🔐 Change the grown-up PIN in Grown-ups → Settings → App (kept on the iPad as a hash; js/pinpad.js, js/portal.js). ⛲ Wishing fountain is now the Splash fountain.
+- **New farmer:** 12 painted looks made with kie.ai to match the animals (farm-art/f-judah-1..4, f-annabelle-1..4, f-eliana-1..4; prompts in docs/farm-mockup/source-art/gen/farmers/). Picture page: docs/farmer-looks.html and the artifact above. Not in the app yet: waits for the kids' picks. (A first hand-drawn SVG try is kept in gen/farmers/farmer-looks-svg-try.html.)
+- **Waiting for later (Joel):** build only every 3 days and shape gold into blocks on other days ("leave it for later", 29 Nov).
 
 ## Where it's up to
 - Live on GitHub Pages: Fruit time (3 fruits a day, this/not pictures, stars, quiz, pick your own fruit), Going up! night with the stay-in-bed bonus next morning, start by 7:15, −20 if asked, fair board, PIN every time, 3-minute grown-up cutoff, 🔊 voice chooser, kinder farm selling. Rules summary: README.md "Current rules".

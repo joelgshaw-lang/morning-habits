@@ -35,8 +35,10 @@ export function askPin({ title, note = '', color = '#1f2430', expect = null, cre
         if (code === first) return done(code);
         first = null; code = ''; msg = "Those didn't match. Make your code again"; return draw(true);
       }
-      if (code === expect) return done(code);
-      code = ''; msg = 'Not quite. Try again'; draw(true);
+      Promise.resolve(typeof expect === 'function' ? expect(code) : code === expect).then((ok) => {
+        if (ok) return done(code);
+        code = ''; msg = 'Not quite. Try again'; draw(true);
+      });
     };
 
     el.addEventListener('click', (e) => {
@@ -53,3 +55,26 @@ export function askPin({ title, note = '', color = '#1f2430', expect = null, cre
     draw();
   });
 }
+
+// The grown-up PIN can be changed in Grown-ups → Settings → App (29 Nov 2026, Joel: "I'm gonna change the pin number").
+// A changed PIN is kept on this device only, as a scrambled copy (a hash), so the new number is never written in the app's
+// public code. Until it is changed, the PIN in config.js works.
+const PIN_KEY = 'grownPinHash';
+async function scramble(code) {
+  const text = 'morning-habits:' + code;
+  try {
+    const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+    return 's:' + Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, '0')).join('');
+  } catch {
+    let h = 5381; for (const c of text) h = ((h * 33) ^ c.charCodeAt(0)) >>> 0;
+    return 'h:' + h.toString(16);
+  }
+}
+export function grownPinChanged() { try { return !!localStorage.getItem(PIN_KEY); } catch { return false; } }
+export async function grownPinOk(code, fallbackPin) {
+  let saved = null;
+  try { saved = localStorage.getItem(PIN_KEY); } catch {}
+  if (!saved) return code === fallbackPin;
+  return saved === (await scramble(code));
+}
+export async function setGrownPin(code) { localStorage.setItem(PIN_KEY, await scramble(code)); }

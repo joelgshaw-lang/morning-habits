@@ -1,4 +1,5 @@
-import { GROWN_MINUTES } from './config.js';
+import { GROWN_MINUTES, GROWN_PIN } from './config.js';
+import { askPin, grownPinOk, setGrownPin, grownPinChanged } from './pinpad.js';
 import { voiceSettings, saveVoiceSettings, englishVoices, utterance, onVoicesReady } from './voice.js';
 import { fruitPortalHTML } from './fruit.js';
 
@@ -274,7 +275,9 @@ export function createPortal(ctx) {
   }
 
   function appTab() {
-    return `<div class="job-row-edit"><span class="ji">🔄</span><b>App version ${esc(ctx.version() || '?')}<small> Gets the newest version from the internet. Jobs, coins and farms are kept.</small></b>
+    return `<div class="job-row-edit"><span class="ji">🔐</span><b>Grown-up PIN<small> ${grownPinChanged() ? 'Changed on this iPad.' : 'Still the first PIN.'} Change it to a new ${GROWN_PIN.length}-number PIN. It is kept on this iPad only.</small></b>
+        <button class="farm-btn small" data-change-pin="1">Change PIN</button></div>
+      <div class="job-row-edit"><span class="ji">🔄</span><b>App version ${esc(ctx.version() || '?')}<small> Gets the newest version from the internet. Jobs, coins and farms are kept.</small></b>
         <button class="farm-btn small" data-update-now="1">Update now</button></div>
       <div class="job-row-edit"><span class="ji">🔨</span><b>Farm set-up<small> Each child gets one free set-up of their farm (move anything, as often as they like). Give everyone another one here.</small></b>
         <button class="farm-btn small" data-farm-setup="1">Give again</button></div>
@@ -392,6 +395,16 @@ export function createPortal(ctx) {
     if ('home' in ds) { view = 'home'; return draw(); }
     if ('settings' in ds) { view = 'settings'; return draw(); }
     if (ds.tab) { tab = ds.tab; return draw(); }
+    if (ds.changePin) {
+      const len = GROWN_PIN.length;
+      const old = await askPin({ title: 'Type the PIN you use now', note: '🔐 Change the grown-up PIN', expect: (c) => grownPinOk(c, GROWN_PIN), length: len });
+      if (!old) return;
+      const code = await askPin({ title: `Make a new ${len}-number PIN`, note: '🔐 Change the grown-up PIN', create: true, length: len });
+      if (!code) return ctx.toast('PIN not changed.');
+      await setGrownPin(code);
+      draw();
+      return ctx.toast('🔐 New grown-up PIN saved on this iPad.');
+    }
     if (ds.startBy) {
       // Move the start-by time (default 7:15) by 5 minutes, between 6:00 and 9:00.
       const [h, m] = (state.settings.startBy || '07:15').split(':').map(Number);
