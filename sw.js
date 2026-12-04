@@ -1,6 +1,6 @@
 // Offline support: serve from cache first, refresh the cache in the background.
 // Bump VERSION when you deploy a change so old files are cleared.
-const VERSION = 'v88';   // (4 Dec 2026) Annabelle's and Judah's farms given back after the app was deleted; 💾 Family backup to Files
+const VERSION = 'v89';   // (4 Dec 2026) ☁️ saves itself online (Supabase), Bring back from online with the restore code
 const CACHE = `morning-${VERSION}`;
 // The app itself. An update only installs if every one of these downloads, so keep this list short.
 const ASSETS = [

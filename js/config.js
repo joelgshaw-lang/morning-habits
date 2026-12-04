@@ -97,3 +97,14 @@ export const DEFAULT_SETTINGS = {
 // Up to 3 a day. They are time with God, so they give no coins.
 export const BREATHS_PER_DAY = 3;
 export const BREATH_MS = 5000;
+
+// ☁️ Online backup (4 Dec 2026, after Judah deleted the app and every save went with it). The app saves everything online
+// by itself (Supabase project "family-app-backup"). Anyone with this family id can ADD a save, but reading one back needs
+// the 8-number restore code, which is not in this code (Joel has it; Claude can reset it). Test copies on localhost use a
+// separate test family, so they never mix with the real saves.
+const LOCAL_TEST = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+export const ONLINE_BACKUP = {
+  url: 'https://hodhbjwuqzalgovvzagk.supabase.co/rest/v1/rpc/',
+  key: 'sb_publishable_L7tWFm9XejQuc_6xzpfQ-Q_5nxuG2Wn',
+  family: LOCAL_TEST ? 'test-localhost' : 'fam-77af445852129eae',
+};

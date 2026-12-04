@@ -3,6 +3,7 @@ import * as clock from './clock.js';
 import { DEFAULT_SETTINGS, GROWN_PIN, BREATHS_PER_DAY, BREATH_MS } from './config.js';
 import { summarize, startOffer, startCoins, fmtMinutes, nightFinishedAt, morningStart, houseJobsFor, planFor, COINS, EXTRAS_DAY_CAP, startByMs, bedtimeBonus, practiceMs } from './family.js';
 import { createPortal } from './portal.js';
+import { markFresh, onlineWaiting, startAutoSave } from './backup.js';
 import { createQuick } from './quick.js';
 import { createGrow } from './grow.js';
 import { fruitById } from './fruits.js';
@@ -2079,6 +2080,7 @@ function migrate(s) {
 async function init() {
   await openDB();
   const saved = await kvGet('settings');
+  if (!saved) markFresh();   // ☁️ a new install: online saving waits until a save is brought back or a grown-up starts fresh
   state.settings = migrate(saved || structuredClone(DEFAULT_SETTINGS));
   if (!Array.isArray(state.settings.noGames)) state.settings.noGames = ['eliana'];   // 29 Nov 2026, Joel's choice
   await kvSet('settings', state.settings);
@@ -2110,6 +2112,8 @@ async function init() {
     });
   }
   await render();
+  startAutoSave(() => state.appVersion || '');   // ☁️ js/backup.js
+  if (onlineWaiting()) setTimeout(() => toast('☁️ New on this iPad? Grown-ups can bring back the family\'s saves: Grown-ups → ⚙️ Settings → 🔄 App.'), 2500);
   setInterval(tick, 1000);
   setInterval(checkRuns, 250);
   if (dev !== null && dev !== '0' && !devOn() && (await grownUp('turn on dev mode (fake time)'))) {

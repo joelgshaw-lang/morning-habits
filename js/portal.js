@@ -2,7 +2,7 @@ import { GROWN_MINUTES, GROWN_PIN } from './config.js';
 import { askPin, grownPinOk, setGrownPin, grownPinChanged } from './pinpad.js';
 import { voiceSettings, saveVoiceSettings, englishVoices, utterance, onVoicesReady } from './voice.js';
 import { fruitPortalHTML } from './fruit.js';
-import { saveBackupFile, readBackupFile, restoreBackup, lastBackup } from './backup.js';
+import { saveBackupFile, readBackupFile, restoreBackup, lastBackup, saveOnline, lastOnline, onlineWaiting, startFresh, listOnline, getOnline } from './backup.js';
 
 // The Grown-ups portal (grown-up PIN). Opens on a big card for each child. Tap a child to see just their things:
 // jobs to check, coins, fruit and Open farm. Setup that rarely changes (job lists, voice, app update) sits behind ⚙️ Settings.
@@ -276,12 +276,38 @@ export function createPortal(ctx) {
   }
 
   // 💾 Family backup (4 Dec 2026): deleting the app from the home screen deletes everything in it, so save a file to Files.
+  // ☁️ Online saves: once the restore code is right, the list shows here (newest first) to pick one.
+  let online = null;   // { code, saves }
+  const ago = (iso) => {
+    if (!iso) return 'never on this iPad';
+    const m = Math.floor((Date.now() - new Date(iso).getTime()) / 60000);
+    return m < 2 ? 'just now' : m < 60 ? `${m} minutes ago` : m < 1440 ? `${Math.floor(m / 60)} hours ago` : `${Math.floor(m / 1440)} days ago`;
+  };
+  function onlineRows() {
+    const waiting = onlineWaiting();
+    let html = `<div class="job-row-edit"><span class="ji">☁️</span><b>Saved online${waiting ? ': waiting' : ': automatically'}<small> ${waiting
+      ? 'This is a new install, so it will not save online until you bring back a save (below) or tap Start fresh. That way an empty app never becomes the newest save.'
+      : `Everything is saved online by itself every 10 minutes when something changes, so deleting the app loses nothing. Last saved online: ${ago(lastOnline())}.`}</small></b>
+        ${waiting ? '<button class="farm-btn small" data-start-fresh="1">Start fresh</button>' : '<button class="farm-btn small" data-online-save="1">Save now</button>'}</div>
+      <div class="job-row-edit"><span class="ji">🔑</span><b>Bring back from online<small> After the app was deleted or on a new iPad. Needs the 8-number restore code. Everything on this iPad is swapped for the save you pick.</small></b>
+        <button class="farm-btn small" data-online-open="1">Bring back</button></div>`;
+    if (online) {
+      html += `<h3>Pick a save to bring back (newest first)</h3>${online.saves.length ? online.saves.map((x) => {
+        const when = new Date(x.saved_at).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+        const kids = (x.summary?.kids || []).map((k) => `${esc(k.name)} ${k.animals} animals`).join(' · ');
+        return `<div class="job-row-edit"><span class="ji">🕒</span><b>${esc(when)}<small> ${kids} · ${esc(x.device || '')}</small></b>
+          <button class="farm-btn small" data-online-pick="${x.id}">Bring this back</button></div>`;
+      }).join('') : '<p>No saves online yet.</p>'}`;
+    }
+    return html;
+  }
+
   function backupRows() {
     const last = lastBackup(), days = last ? Math.floor((Date.now() - new Date(last).getTime()) / 86400000) : null;
     const when = last ? (days < 1 ? 'today' : days === 1 ? 'yesterday' : `${days} days ago`) : 'never on this iPad';
-    return `<div class="job-row-edit"><span class="ji">💾</span><b>Family backup<small> Deleting the app from the home screen deletes all jobs, coins and farms. Save a backup to the Files app (iCloud Drive) now and then. Last saved: ${when}.</small></b>
+    return `${onlineRows()}<div class="job-row-edit"><span class="ji">💾</span><b>Backup file (extra copy)<small> Save everything as one file in the Files app (iCloud Drive). Last saved: ${when}.</small></b>
         <button class="farm-btn small" data-backup-save="1">Save a backup</button></div>
-      <div class="job-row-edit"><span class="ji">📂</span><b>Bring back a backup<small> After a reinstall: pick the backup file from Files. Everything on this iPad is swapped for what is in the file.</small></b>
+      <div class="job-row-edit"><span class="ji">📂</span><b>Bring back a backup file<small> Pick a backup file from Files. Everything on this iPad is swapped for what is in the file.</small></b>
         <label class="farm-btn small" style="cursor:pointer">Choose file<input type="file" accept=".json,application/json" data-backup-file="1" hidden></label></div>`;
   }
 
@@ -421,9 +447,9 @@ export function createPortal(ctx) {
     const ds = t.dataset;
     if ('close' in ds) return close();
     if ('lock' in ds) { close(); return ctx.toast('🔒 Locked. The PIN is needed to come back in.'); }
-    if ('home' in ds) { view = 'home'; return draw(); }
+    if ('home' in ds) { view = 'home'; online = null; return draw(); }
     if ('settings' in ds) { view = 'settings'; return draw(); }
-    if (ds.tab) { tab = ds.tab; return draw(); }
+    if (ds.tab) { tab = ds.tab; online = null; return draw(); }
     if (ds.games) {
       const list = (state.settings.noGames ||= []), id = ds.games, k = ctx.kid(id);
       if (list.includes(id)) list.splice(list.indexOf(id), 1); else list.push(id);
@@ -449,6 +475,39 @@ export function createPortal(ctx) {
       return draw();
     }
     if ('tryVoice' in ds) return sayWith(ds.tryVoice);
+    if (ds.onlineSave) {
+      ctx.toast('☁️ Saving…');
+      const ok = await saveOnline(ctx.version(), true);
+      draw();
+      return ctx.toast(ok ? '☁️ Saved online.' : '😕 Could not save online. Is the internet on? It will try again by itself.');
+    }
+    if (ds.startFresh) {
+      if (!confirm('Start fresh on this iPad? Online saving starts again from what is on this iPad now. Older saves stay online and can still be brought back.')) return;
+      startFresh(); draw();
+      saveOnline(ctx.version(), true).then(() => draw());
+      return ctx.toast('☁️ Online saving is on.');
+    }
+    if (ds.onlineOpen) {
+      let saves = null, locked = false;
+      const code = await askPin({ title: 'Type the 8-number restore code', note: '☁️ Bring back from online', length: 8,
+        expect: async (c) => { try { saves = await listOnline(c); } catch (e) { locked = /locked/.test(e.message); saves = null; if (locked) return true; } return !!saves; } });
+      if (locked) return ctx.toast('🔒 Too many wrong codes. Try again in an hour.');
+      if (!code || !saves) return;
+      online = { code, saves };
+      return draw();
+    }
+    if (ds.onlinePick) {
+      const x = online?.saves.find((s) => String(s.id) === ds.onlinePick);
+      if (!x) return;
+      const when = new Date(x.saved_at).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+      const kids = (x.summary?.kids || []).map((k) => `${k.name}: ${k.animals} animals`).join('\n');
+      if (!confirm(`Bring back the save from ${when}?\n\n${kids}\n\nEverything on this iPad now (jobs, coins, farms) is swapped for this save.`)) return;
+      try { await restoreBackup(await getOnline(online.code, x.id)); }
+      catch { return ctx.toast('😕 That save could not be brought back. Nothing was changed.'); }
+      online = null;
+      ctx.toast('☁️ Save brought back. Opening the app again…');
+      return setTimeout(() => location.reload(), 600);
+    }
     if (ds.backupSave) {
       try { if (await saveBackupFile(ctx.version())) { draw(); ctx.toast('💾 Backup made. Choose "Save to Files" so it is kept off the app.'); } }
       catch { ctx.toast('😕 The backup could not be made. Try again.'); }
