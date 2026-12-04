@@ -42,3 +42,24 @@ export const dayGet = (id) => run('days', 'readonly', (s) => s.get(id));
 export const dayPut = (rec) => run('days', 'readwrite', (s) => s.put(rec));
 export const dayDelete = (id) => run('days', 'readwrite', (s) => s.delete(id));
 export const dayAll = () => run('days', 'readonly', (s) => s.getAll());
+
+// 💾 Family backup (4 Dec 2026, js/backup.js): read and replace everything at once.
+export const kvEntries = () => new Promise((resolve, reject) => {
+  const out = {};
+  const tx = db.transaction('kv', 'readonly');
+  const req = tx.objectStore('kv').openCursor();
+  req.onsuccess = () => { const c = req.result; if (c) { out[c.key] = c.value; c.continue(); } };
+  tx.oncomplete = () => resolve(out);
+  tx.onerror = () => reject(tx.error);
+});
+/** Clears both stores and writes the backup in one go (all or nothing). */
+export const replaceAll = (kv, days) => new Promise((resolve, reject) => {
+  const tx = db.transaction(['kv', 'days'], 'readwrite');
+  const k = tx.objectStore('kv'), d = tx.objectStore('days');
+  k.clear(); d.clear();
+  for (const [key, val] of Object.entries(kv || {})) k.put(val, key);
+  for (const rec of days || []) d.put(rec);
+  tx.oncomplete = () => resolve();
+  tx.onerror = () => reject(tx.error);
+  tx.onabort = () => reject(tx.error);
+});

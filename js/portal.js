@@ -2,6 +2,7 @@ import { GROWN_MINUTES, GROWN_PIN } from './config.js';
 import { askPin, grownPinOk, setGrownPin, grownPinChanged } from './pinpad.js';
 import { voiceSettings, saveVoiceSettings, englishVoices, utterance, onVoicesReady } from './voice.js';
 import { fruitPortalHTML } from './fruit.js';
+import { saveBackupFile, readBackupFile, restoreBackup, lastBackup } from './backup.js';
 
 // The Grown-ups portal (grown-up PIN). Opens on a big card for each child. Tap a child to see just their things:
 // jobs to check, coins, fruit and Open farm. Setup that rarely changes (job lists, voice, app update) sits behind ⚙️ Settings.
@@ -274,8 +275,18 @@ export function createPortal(ctx) {
       <h3>Add a helpful job</h3>${addForm('extra')}`;
   }
 
+  // 💾 Family backup (4 Dec 2026): deleting the app from the home screen deletes everything in it, so save a file to Files.
+  function backupRows() {
+    const last = lastBackup(), days = last ? Math.floor((Date.now() - new Date(last).getTime()) / 86400000) : null;
+    const when = last ? (days < 1 ? 'today' : days === 1 ? 'yesterday' : `${days} days ago`) : 'never on this iPad';
+    return `<div class="job-row-edit"><span class="ji">💾</span><b>Family backup<small> Deleting the app from the home screen deletes all jobs, coins and farms. Save a backup to the Files app (iCloud Drive) now and then. Last saved: ${when}.</small></b>
+        <button class="farm-btn small" data-backup-save="1">Save a backup</button></div>
+      <div class="job-row-edit"><span class="ji">📂</span><b>Bring back a backup<small> After a reinstall: pick the backup file from Files. Everything on this iPad is swapped for what is in the file.</small></b>
+        <label class="farm-btn small" style="cursor:pointer">Choose file<input type="file" accept=".json,application/json" data-backup-file="1" hidden></label></div>`;
+  }
+
   function appTab() {
-    return `<div class="job-row-edit"><span class="ji">🔐</span><b>Grown-up PIN<small> ${grownPinChanged() ? 'Changed on this iPad.' : 'Still the first PIN.'} Change it to a new ${GROWN_PIN.length}-number PIN. It is kept on this iPad only.</small></b>
+    return `${backupRows()}<div class="job-row-edit"><span class="ji">🔐</span><b>Grown-up PIN<small> ${grownPinChanged() ? 'Changed on this iPad.' : 'Still the first PIN.'} Change it to a new ${GROWN_PIN.length}-number PIN. It is kept on this iPad only.</small></b>
         <button class="farm-btn small" data-change-pin="1">Change PIN</button></div>
       ${(state.settings.kids || []).map((k) => { const off = (state.settings.noGames || []).includes(k.id);
         return `<div class="job-row-edit"><span class="ji">${k.avatar || '🐔'}</span><b>${esc(k.name)}: farm and building<small> ${off ? 'Hidden. Kept safe, and the building still gets every piece.' : 'Showing on their page.'}</small></b>
@@ -338,11 +349,26 @@ export function createPortal(ctx) {
       el.className = 'farm-ov portal-ov';
       document.body.appendChild(el);
       el.addEventListener('click', onClick);
+      el.addEventListener('change', onBackupFile);
     }
     const scroll = el.dataset.at === view + tab + kidId ? el.querySelector('.portal-body')?.scrollTop || 0 : 0;
     el.dataset.at = view + tab + kidId;
     el.innerHTML = html;
     el.querySelector('.portal-body').scrollTop = scroll;
+  }
+
+  // 📂 Bring back a backup file: say what is in it, ask, then swap everything and reload.
+  async function onBackupFile(e) {
+    const input = e.target.closest('[data-backup-file]');
+    if (!input || !input.files?.[0]) return;
+    let got;
+    try { got = await readBackupFile(input.files[0]); } catch { input.value = ''; return ctx.toast('😕 That file is not a family app backup.'); }
+    input.value = '';
+    const when = got.when.toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+    if (!confirm(`Bring back the backup from ${when}?\n\n${got.lines.join('\n')}\n\nEverything on this iPad now (jobs, coins, farms) is swapped for what is in the backup.`)) return;
+    try { await restoreBackup(got.data); } catch { return ctx.toast('😕 The backup could not be brought back. Nothing was changed.'); }
+    ctx.toast('💾 Backup brought back. Opening the app again…');
+    setTimeout(() => location.reload(), 600);
   }
 
   // ---------- actions ----------
@@ -423,6 +449,11 @@ export function createPortal(ctx) {
       return draw();
     }
     if ('tryVoice' in ds) return sayWith(ds.tryVoice);
+    if (ds.backupSave) {
+      try { if (await saveBackupFile(ctx.version())) { draw(); ctx.toast('💾 Backup made. Choose "Save to Files" so it is kept off the app.'); } }
+      catch { ctx.toast('😕 The backup could not be made. Try again.'); }
+      return;
+    }
     if (ds.updateNow) return ctx.updateNow();
     if (ds.farmSetup) {
       for (const f of Object.values(state.farms || {})) if (f.world) f.world.setupDone = false;

@@ -205,6 +205,20 @@ const pad = (n) => String(n).padStart(2, '0');
 function dayNum(key) { const [y, m, d] = key.split('-').map(Number); return Math.round(new Date(y, m - 1, d).getTime() / 86400000); }
 const rnd = (n) => Math.floor(Math.random() * n);
 
+// What each child's farm had before it was lost on 3 Dec 2026 (see restoreFarm). [type, how many, baby?]
+const RESTORE = {
+  annabelle: {
+    animals: [['duck', 10], ['croc', 1], ['snake', 1], ['komodo', 1], ['sheep', 2], ['dino', 1]],
+    built: ['stand', 'wildflowers', 'bush', 'pond'], land: 1, level: 3, sheep: true,
+    note: 'Your farm is back! 10 ducks, your crocodile, snake, Komodo dragon, 2 sheep and your dinosaur, with the farm stand, wildflower patch, little bush forest, duck pond and Meadow land. Tap "Set up my farm" to put everything where you like it.',
+  },
+  judah: {
+    animals: [['duck', 4], ['snake', 2], ['lizard', 2], ['chicken', 1], ['chicken', 2, true], ['sheep', 1], ['sheep', 1, true]],
+    built: ['stand'], level: 3, sheep: true, stall: true,
+    note: 'Your farm is back! 4 ducks, 2 snakes, 2 lizards, a hen, 2 baby chicks, a sheep and a lamb, with your farm stand and your market stall in the town. Tap "Set up my farm" to put everything where you like it.',
+  },
+};
+
 export function freshFarm(today) {
   return { animals: [], basket: {}, nest: [], fenceDays: FENCE_DAYS, built: {}, decor: [], feedPacks: 5, spent: 0, sold: 0,
     lastDay: today, events: [], level: 1, sheared: 0, nextId: 1, gift: true };
@@ -402,6 +416,7 @@ export function createFarm(ctx) {
       if (f.basket.milk || f.animals.some((a) => a.milks)) f.built.bottles = true;
       f.toolsChecked = true;
     }
+    if (id === 'judah' && !f.snakeHome && !f.restored4Dec) f.snakeHome = true;   // a farm being given back (restoreFarm) has its snakes already
     if (id === 'judah' && !f.snakeHome) { // Judah's mystery-egg snake slithered away before snakes could stay
       f.snakeHome = true;
       f.animals.push({ id: f.nextId++, type: 'snake', growth: KINDS.snake.grow });
@@ -420,8 +435,34 @@ export function createFarm(ctx) {
       }
       ctx.kvSet('farms', state.farms);
     }
+    if (RESTORE[id] && !f.restored4Dec) restoreFarm(id, f);
     return f;
   };
+  // 4 Dec 2026 (Joel's dictated notes, 3 Dec): Judah deleted the app from the home screen, which deleted every save, so both
+  // farms started again from nothing. Put back what Annabelle and Judah had, once, on top of anything they have got since
+  // (what they earned again since 3 Dec is theirs to keep). Animals come back grown, apart from Judah's two chicks and his lamb.
+  // Judah's "one.com store stand" is read as his Town Square market stall. Coins and job stars could not be brought back.
+  function restoreFarm(id, f) {
+    const r = RESTORE[id];
+    f.restored4Dec = true;
+    f.gift = false;   // no starter-egg gift on a farm that is being given back
+    // Judah's new farm already got the free "your snake came home" snake on 3 Dec: it counts as one of his two.
+    const homeSnake = id === 'judah' && f.animals.some((a) => a.type === 'snake' && !a.paid) ? 1 : 0;
+    for (const [type, n, baby] of r.animals) {
+      const give = type === 'snake' ? n - homeSnake : n;
+      for (let i = 0; i < give; i++) f.animals.push({ id: f.nextId++, type, growth: baby ? 0 : KINDS[type].grow });
+    }
+    for (const b of r.built) f.built[b] = true;
+    if (r.sheep) { f.built.shears = true; f.sheared = Math.max(f.sheared || 0, 1); }   // they had sheared: that is how Big Farm is reached
+    f.level = Math.max(f.level || 1, r.level);
+    if (r.stall) f.stall = true;
+    const w = (f.world ||= { n: 6, at: {}, beds: [{ id: 1, crop: null, growth: 0 }], nextBed: 2, landV: 2 });
+    if (r.land && W.landOf(w) < r.land) { w.land = r.land; w.landV = 2; w.n = Math.max(w.n, W.landMax(w)); }
+    if (id === 'annabelle') f.meadowFix = true;
+    w.setupDone = false;   // a free set-up, so they can put everything back where they like it
+    (f.events ||= []).push({ icon: '🎁', text: r.note });
+    ctx.kvSet('farms', state.farms);
+  }
   const balance = (id) => ctx.earned(id) + farmOf(id).sold - farmOf(id).spent;
   const starsLeft = (id) => Math.max(0, ctx.stars(id) - (farmOf(id).starsSpent || 0));
   const save = () => ctx.kvSet('farms', state.farms);

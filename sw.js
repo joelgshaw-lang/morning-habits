@@ -1,6 +1,6 @@
 // Offline support: serve from cache first, refresh the cache in the background.
 // Bump VERSION when you deploy a change so old files are cleared.
-const VERSION = 'v87';   // (29 Nov 2026) Eliana's farm and building hidden (kept safe); trading explains empty baskets, green + buttons; 12 painted farmers in My farmer
+const VERSION = 'v88';   // (4 Dec 2026) Annabelle's and Judah's farms given back after the app was deleted; 💾 Family backup to Files
 const CACHE = `morning-${VERSION}`;
 // The app itself. An update only installs if every one of these downloads, so keep this list short.
 const ASSETS = [
@@ -12,6 +12,7 @@ const ASSETS = [
   './js/clock.js',
   './js/config.js',
   './js/db.js',
+  './js/backup.js',
   './js/family.js',
   './js/pinpad.js',
   './js/farm.js',
