@@ -1,6 +1,6 @@
 // Offline support: serve from cache first, refresh the cache in the background.
 // Bump VERSION when you deploy a change so old files are cleared.
-const VERSION = 'v89';   // (4 Dec 2026) ☁️ saves itself online (Supabase), Bring back from online with the restore code
+const VERSION = 'v90';   // (9 Dec 2026) Eliana's farm and building back
 const CACHE = `morning-${VERSION}`;
 // The app itself. An update only installs if every one of these downloads, so keep this list short.
 const ASSETS = [

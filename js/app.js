@@ -2082,7 +2082,10 @@ async function init() {
   const saved = await kvGet('settings');
   if (!saved) markFresh();   // ☁️ a new install: online saving waits until a save is brought back or a grown-up starts fresh
   state.settings = migrate(saved || structuredClone(DEFAULT_SETTINGS));
-  if (!Array.isArray(state.settings.noGames)) state.settings.noGames = ['eliana'];   // 29 Nov 2026, Joel's choice
+  if (!Array.isArray(state.settings.noGames)) state.settings.noGames = [];
+  // 9 Dec 2026 (Joel: "please bring eliana's farm back"): undo the 29 Nov hiding once. A grown-up can still hide a
+  // child again in Grown-ups → Settings → App; a save brought back from before today is un-hidden again too.
+  if (!state.settings.elianaBack) { state.settings.noGames = state.settings.noGames.filter((x) => x !== 'eliana'); state.settings.elianaBack = '2026-12-09'; }
   await kvSet('settings', state.settings);
   state.prefs = (await kvGet('prefs')) || { readAloud: {} };
   await initFruit({ kids: state.settings.kids, dayStartHour: state.settings.dayStartHour, onChange: () => { if (!state.farmKid) renderKid(); } });
