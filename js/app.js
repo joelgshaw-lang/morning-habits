@@ -220,7 +220,10 @@ function openRockTest() {
 }
 // 🏰 Morning touch (26 Nov 2026, round 1): once a day, after the morning is all done and until the morning window
 // closes, "My building (1 minute)" opens a short building panel (play.html touch=1) that closes itself after 90 seconds.
-const rockTouchOpen = (d, r) => r === 'morning' && d && !d.rockTouch && windowInfo('morning').phase !== 'closed';
+// 9 Dec 2026 (Joel: "allow them 60 seconds of building in the morning ... after they finished their chores"; "they never see it"):
+// it was only offered until the morning window closed (7:30), and most mornings the jobs finish after that. Now it is offered
+// once the morning jobs are all done, any time before noon (the morning tab shows until 11; the extras tab until noon too).
+const rockTouchOpen = (d, r) => (r === 'morning' || r === 'extras') && d && !d.rockTouch && clock.now().getHours() < 12;
 // (26 Nov 2026, round 2) fair access: missed in the morning -> "🏰 Your morning pieces" on the first open after school (noon to 8pm), once a day.
 const rockLateOpen = (d, r) => r !== 'morning' && d && !d.rockTouch && clock.now().getHours() >= 12 && clock.now().getHours() < 20;
 async function rockTouch(id, late) {
@@ -1075,6 +1078,9 @@ function columnHTML(k, d, r) {
     main = `<div class="col-note">⭐ Jobs you can do · tap one when it's done</div>
       <div class="icon-grid">${list.filter((h) => !d.extras[h.id] && !/^other/.test(h.id)).map((h) => `<button class="icon-job ${claims[h.id] ? 'claimed' : ''}" data-action="claim" data-job="${h.id}" aria-label="${esc(h.name)}">${h.icon}<small>${claims[h.id] ? '⏳' : `🪙${h.coins || 2}`}</small></button>`).join('')}</div>
       ${done.length ? `<div class="done-today">Done today: ${done.map((h) => h.icon).join(' ')}</div>` : ''}`;
+    // 9 Dec 2026: between 11 and noon the board shows extras; the morning minute still shows once the morning jobs are done
+    const ml = listFor(k, 'morning');
+    if (ml.length && doneCount(k, d, 'morning') === ml.length && rockTouchOpen(d, r)) main = '<button class="farm-open rock-touch" data-action="rock-touch">🏰 My building <small>1 minute</small></button>' + main;
   } else if (all && r === 'night') {
     // Night jobs done (or none tonight): one big "Going up!", the last iPad tap of the day.
     main = d.wentUp
@@ -1095,8 +1101,7 @@ function columnHTML(k, d, r) {
       ${r === 'night' ? '<div class="part-label">🍽️ After-dinner job</div>' : ''}
       ${tileHTML(k, big, d, null, r).replace('class="tile', 'class="tile next-tile')}
       <div class="job-row">${list.map((h) => tileHTML(k, h, d, null, r).replace('class="tile', `class="tile mini-tile ${h === big ? 'is-next' : ''}`)).join('')}</div>`;
-    // (26 Nov 2026, round 2) fair access for 6 and 8: the touch is offered with one morning job left
-    if (r === 'morning' && !playing && total - n === 1 && (k.age || 8) <= 8 && rockTouchOpen(d, r)) main += '<button class="farm-open rock-touch" data-action="rock-touch">🏰 My building <small>1 minute</small></button>';
+    // (26 Nov 2026, round 2) the touch was offered to 6 and 8 year olds with one job left; 9 Dec 2026 (Joel): only after the jobs are done.
   }
   if (gamesOff(k.id)) main = main.replace(/<button class="farm-open rock-touch"[^]*?<\/button>/g, '');
   if (!gamesOff(k.id) && rockLateOpen(d, r)) main = '<button class="farm-open rock-touch" data-action="rock-touch-late">🏰 Your morning pieces <small>1 minute</small></button>' + main;   // (26 Nov 2026, round 2)

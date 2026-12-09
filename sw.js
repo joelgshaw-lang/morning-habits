@@ -1,6 +1,6 @@
 // Offline support: serve from cache first, refresh the cache in the background.
 // Bump VERSION when you deploy a change so old files are cleared.
-const VERSION = 'v91';   // (9 Dec 2026) moments go to the building straight away, with a flash of the block landing; chaff for Rude and Didn't listen
+const VERSION = 'v92';   // (9 Dec 2026) morning building minute shows after chores any time before noon (was only until 7:30)
 const CACHE = `morning-${VERSION}`;
 // The app itself. An update only installs if every one of these downloads, so keep this list short.
 const ASSETS = [
