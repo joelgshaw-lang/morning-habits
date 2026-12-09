@@ -1,6 +1,13 @@
 # Morning Habits app: status
 
-Updated 9 Dec 2026 (app v92 LIVE): the 1-minute morning building now shows after chores until noon (v92); moments go to the building straight away with a flash of the block landing (v91); Eliana's farm and building are back (v90). Kids-app ideas from Asana ("Kids app updates", 1220727990994732) are being done in batches in their own chat; batch 1 = p, q, r below.
+Updated 9 Dec 2026 (app v93 LIVE): Rock World batch 2 (f, g, h, k) is live and waiting for Joel to check on the iPad (v93). Before that: the 1-minute morning building now shows after chores until noon (v92); moments go to the building straight away with a flash of the block landing (v91); Eliana's farm and building are back (v90). Kids-app ideas from Asana ("Kids app updates", 1220727990994732) are being done in batches in their own chat; batch 1 = p, q, r below.
+
+### 🧺 Kids-app ideas, batch 2 (9 Dec 2026, v93 LIVE) ⏳ waiting for Joel to check on the iPad
+Tick the Asana subtasks only after he says they work: f 1220944287643098, g 1220944389661710, h 1220944452638810, k 1220944287635317.
+- **f. Door actually opens:** already done in v85 (doors swing open as the builder walks through). Checked again on localhost: still works. Nothing changed.
+- **g. Navigation:** new button row above the piece tray, bottom right: ⟲ Turn, 🎯 Find me, ⟳ Turn. Turn swings the view an eighth of the way round, smoothly (works in My eyes too). Find me brings the camera back behind the builder at the usual height and distance, and he says "👋 Here I am!". The row moves up when the tray is taller (upright iPad); the side buttons and message box make room. One-finger drag still turns the view. (Idea e, a second stick to control him, is related; still to do.)
+- **h. Second round after a plan:** when a plan is finished, a box asks "What next?": 🔁 Build it again (somewhere new), 📐 Pick another plan, or 🏗️ My own way. Every round earns the sticker and treasure chest again (rules: `plans.rounds`, `active.round`, `active.fin`; a plan finished before v93 is not counted twice). The Plans list shows "✅ built × 2" and "🔁 Build it again (round 3)". Rules test added (77 pass).
+- **k. Sorry + plan pulls the block out:** when the plan is made, the camera goes to the spot, the weak block wiggles loose, lifts up, spins and floats away while the platform pops in, and the builder says "🙌 Out it comes!". Words now say "Look: the weak block came right out…".
 
 ### 🧺 Kids-app ideas, batch 1 (9 Dec 2026) ✅ Joel checked all three on the iPad (9 Dec)
 Not Asana subtasks (they came from a Gmail voice note), so a done note went on "Kids app updates" instead. Still to do: the 16 subtasks a to o (plus "Trees look like they hover", probably already fixed in v85; ask Joel). Suggested next batch: f, h, k, g (Rock World).
