@@ -1,5 +1,13 @@
 # Morning Habits app: status
 
+Updated 9 Dec 2026 (app v90 LIVE): Eliana's farm and building are back (Joel's voice note, 8 Dec). Kids-app ideas from Asana ("Kids app updates", 1220727990994732) are being done in batches in their own chat; batch 1 = p, q, r below.
+
+### 🧺 Kids-app ideas, batch 1 (9 Dec 2026)
+- **q. Eliana back (v90, LIVE):** `settings.elianaBack` runs once and takes Eliana off `settings.noGames` (new installs default to none hidden). Her farm button, building buttons and Town stall show again. Tested in a scratch copy (8120): hidden → reload → shown. Her farm is **empty** (it was lost when the app was deleted on 3 Dec and was not on the 4 Dec give-back list); her Rock World inbox has a week of pieces waiting. Joel to say if he remembers what she had.
+- **p. "Woody and Shar" = wood and chaff** (read from the dictation). Found from the 9 Dec online save: hard moments only reach the building after a grown-up's ✓ Keep in the night check. Since 1 Dec: 0 hard moments logged on the board, 31 good moments still ⏳ waiting, 1 ever kept. So no wood (and no gems from moments) has gone to any building. Chaff is never sent by any moment (test button only). Waiting on Joel: send pieces straight away, or keep the night check; which moments give chaff.
+- **r. 60 s morning building:** already there ("🏰 My building, 1 minute" after morning jobs, 60 s, today's pieces only; 6 and 8 year olds get it with one job left). Waiting on Joel: what isn't working for him.
+
+
 Updated 4 Dec 2026 (app v89 LIVE): ☁️ the app now saves itself online every 10 minutes (Supabase "family-app-backup", Joel said yes 4 Dec), so deleting it from the home screen loses nothing. v88 (same day) gave back Annabelle's and Judah's farms after Judah deleted the app on 3 Dec, and added the backup file. Next: Joel opens the app twice so v89 loads, checks both farms, and keeps the 8-number restore code safe (Joel has it; also in Family/.claude/backup-restore-code.txt on the Mac, never uploaded).
 (Before: 29 Nov 2026, app v87 LIVE: Eliana's farm hidden, trading fixes, 12 painted farmers.)
 
