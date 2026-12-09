@@ -342,13 +342,15 @@
     if (kind === 'silver') { if (t.S >= cap.S) return { ok: false, why: 'cap' }; t.S++; giveTray(s, 'S', n); return { ok: true, gave: { S: n } }; }
     if (kind === 'gem') {
       if (!free && t.gem >= cap.gem) return { ok: false, why: 'cap' }; if (!free) t.gem++;
-      var f = CONFIG.gems.indexOf(it.fruit) >= 0 ? it.fruit : 'l'; giveTray(s, 'M', n, f); return { ok: true, gave: { M: n }, fruit: f };
+      var f = CONFIG.gems.indexOf(it.fruit) >= 0 ? it.fruit : 'l'; giveTray(s, 'M', n, f);
+      if (it.q) { var qg = s.qGave || (s.qGave = {}); qg[it.q] = { f: f, n: n, d: s.day }; var qk = Object.keys(qg); if (qk.length > 60) delete qg[qk[0]]; }   // 9 Dec 2026: so ✕ Not quite can take it back
+      return { ok: true, gave: { M: n }, fruit: f };
     }
     if (kind === 'straw') {
       if (t.straw >= CONFIG.strawCapByAge[s.age]) return { ok: false, why: 'cap' };
       t.straw++; var mat = MATERIALS.indexOf(it.material) >= 0 ? it.material : 'hay', h0 = rockHalf(s);
       var keys = landHay(s, 1, rng || function () { return 0.5; }, mat), area = it.moment || 'other';
-      keys.forEach(function (k) { s.b[k].mo = area; });
+      keys.forEach(function (k) { s.b[k].mo = area; if (it.q) s.b[k].q = it.q; });
       var lg = s.log || (s.log = {}), ld = lg[s.day] || (lg[s.day] = {}); ld[area] = (ld[area] || 0) + 1;
       var be = keys.length ? bump(s, -CONFIG.burnPts[mat]) : [];
       var re = ringEvents(s, h0); if (be.some(function (e) { return e.kind === 'sandLesson'; })) re.push({ kind: 'sandLesson' });
@@ -358,6 +360,19 @@
     if (kind === 'treasure') { var v = Math.max(1, Math.min(4, +it.n || 1)); giveTray(s, 'X', v); s.gives = (s.gives || 0) + 1;
       var tg = { X: v }, tev = []; if (s.gives % 3 === 0) { giveTray(s, 'N', 1); tg.N = 1; tev.push({ kind: 'coins' }); }   // every 3rd time of giving: a pile of gold coins
       return { ok: true, gave: tg, events: tev }; }
+    /* 9 Dec 2026 (Joel: moments go to the building "straight away"): a grown-up's ✕ Not quite at night sends { kind: 'unsend', q }.
+       A hard moment's block is taken away if nothing rests on it (and the day's count for that area goes down); a good
+       moment's gems leave the tray if they are still there. Whatever was already built on stays: nothing ever falls. */
+    if (kind === 'unsend') {
+      var got = 0, hk = Object.keys(s.b).filter(function (k) { return s.b[k].q === it.q && s.b[k].t === 'H'; })[0];
+      if (hk && canLift(s, hk)) {
+        var hb = s.b[hk], ha = hb.mo || 'other', hl = (s.log || {})[hb.d]; if (hl && hl[ha] > 0) hl[ha]--;
+        if (hb.d === s.day && t.straw > 0) t.straw--; removeAt(s, hk); bump(s, CONFIG.burnPts[hb.m || 'hay'] || 0); got++;   // the sand it brought goes too
+      }
+      var g = (s.qGave || {})[it.q];
+      if (g) { for (var gi = 0; gi < g.n; gi++) { var at = s.tray.M.indexOf(g.f); if (at < 0) break; s.tray.M.splice(at, 1); got++; } if (g.d === s.day && t.gem > 0) t.gem--; delete s.qGave[it.q]; }
+      return { ok: got > 0, unsent: got, key: hk };
+    }
     if (kind === 'rebuild') { var m = fromFallen(s, Math.max(1, +it.n || 12)); return { ok: m > 0, moved: m }; }
     return { ok: false, why: 'ignored' };
   }

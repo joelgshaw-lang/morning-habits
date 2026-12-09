@@ -265,8 +265,8 @@ button:disabled{opacity:.4}
 </div></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="world-rules.js?v=30"></script>
-<script src="world-content.js?v=30"></script>
+<script src="world-rules.js?v=31"></script>
+<script src="world-content.js?v=31"></script>
 <script type="module">
 'use strict';
 /* Rock World, the page (slice 2). The rules live in world-rules.js, the words in world-content.js.
@@ -589,9 +589,9 @@ function sayBubble(text,sec){if(bubble){builder.remove(bubble);freeObj(bubble);b
    A good act: he acts it out where he stands. While a hay block waits for its scene it is hidden. */
 const MOMENTS={   /* the ids, labels and materials of js/quick.js HARD, so the night check and the world agree */
   tantrum:{pose:'angry',fx:'stomp',say:'😠 Grrr!',label:'Angry shouting',mat:'wood'},
-  listen:{pose:'ears',fx:'turn',say:'🙉 La la la!',label:"Didn't listen",mat:'stubble'},
+  listen:{pose:'ears',fx:'turn',say:'🙉 La la la!',label:"Didn't listen",mat:'chaff'},
   unkind:{pose:'angry',fx:'none',say:'💢 Ouch words!',label:'Unkind words',mat:'hay'},
-  rude:{pose:'cross',fx:'none',say:'😤 Hmph!',label:'Being rude',mat:'hay'},
+  rude:{pose:'cross',fx:'none',say:'😤 Hmph!',label:'Being rude',mat:'chaff'},
   fight:{pose:'angry',fx:'shake',say:'💥 Mine!',label:'Fighting',mat:'wood'},
   disobeyed:{pose:'cross',fx:'turn',say:'🙅 No!',label:'Disobeyed',mat:'wood'},
   grumpy:{pose:'sad',fx:'none',say:'🌧️ Grumble grumble…',label:'Grumbling',mat:'stubble'},
@@ -1504,9 +1504,9 @@ const QB={wood:()=>qMoment('wood'),hay:()=>qMoment('hay'),stubble:()=>qMoment('s
   day:()=>TEST.day(true),fire:()=>runNight('fire'),
   heaven:()=>{if(fp)$('insideBtn').click();yaw=lookYaw;pitch=.26;dist=48;goalT.set(MID,1,MID);lookUp=true;want();say('✨ Far away, in the great light, the city of God. One day, a home with Jesus (Revelation 21:23).')}};   /* test: tilt the view up to see the city */
 document.querySelectorAll('#qbar [data-q]').forEach(b=>b.onclick=()=>{if(busyModal()||act||acts.length||pending)return;try{QB[b.dataset.q]()}catch(e){problem('quick test: '+(e&&e.message))}});
-function feed(items){feedShow(feedApply(items))}
+function feed(items){const a=feedApply(items);if(a.un){a.hay=a.hay.filter(h=>S.b[h.k]&&S.b[h.k].t==='H');rebuild()}feedShow(a)}
 function feedApply(items,a){a=a||{got:{},hay:[],evs:[],tr:0,capped:0};
-  items.forEach(it=>{const r=R.addItem(S,it,Math.random);if(!r.ok){if(r.why==='cap')a.capped++;return}
+  items.forEach(it=>{const r=R.addItem(S,it,Math.random);if(r.unsent){a.un=(a.un||0)+1;return}if(!r.ok){if(r.why==='cap')a.capped++;return}
     if(r.gave)Object.keys(r.gave).forEach(k=>a.got[k]=(a.got[k]||0)+r.gave[k]);if(r.hay)r.hay.forEach(k=>a.hay.push({k,moment:it.moment}));if(r.events)a.evs.push(...r.events);if(it.kind==='treasure')a.tr++});
   return a}
 function feedShow(a){const{got,hay,evs,tr,capped}=a;

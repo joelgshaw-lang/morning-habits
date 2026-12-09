@@ -171,7 +171,7 @@ const portal = createPortal({
 const quick = createQuick({
   state, esc, kid: (id) => kid(id), clock, kvGet, kvSet, toast: (h) => toast(h), sheet: (...a) => sheet(...a), grownUp: (...a) => grownUp(...a),
   coinsOf: (id) => coinsOf(id), refreshSummary: () => refreshSummary(), renderKid: () => renderKid(), sendToRock: (...a) => sendToRock(...a),
-  speak: (...a) => speak(...a), chime: () => chime(),
+  unsendRock: (...a) => unsendRock(...a), speak: (...a) => speak(...a), chime: () => chime(),
 });
 
 const grow = createGrow({
@@ -193,6 +193,18 @@ function sendToRock(kidId, item) {
   try { farm.townPiece(kidId, item.kind); } catch {}   // 🏘️ gold, silver and gems also go in the child's town bag (26 Nov 2026, js/town.js)
   const boxes = item.kind === 'rebuild' ? [rockWorldOn() ? 'rockworld.inbox' : 'rock.inbox'] : ['rockworld.inbox', 'rock.inbox'];
   for (const b of boxes) { try { const key = `${b}.${kidId}`, list = JSON.parse(localStorage.getItem(key) || '[]'); list.push({ t: clock.now().toISOString(), ...item }); localStorage.setItem(key, JSON.stringify(list.slice(-400))); } catch {} }
+}
+// 9 Dec 2026 (Joel: moments go to the building straight away): a moment a grown-up says ✕ Not quite to (or removes from the
+// board) comes back off the building. Still waiting in an inbox: taken out. Already collected by Rock World: it gets an
+// 'unsend' note and takes the block (or gems) back itself, if nothing has been built on it.
+function unsendRock(kidId, qid) {
+  for (const b of ['rockworld.inbox', 'rock.inbox']) {
+    try {
+      const key = `${b}.${kidId}`, list = JSON.parse(localStorage.getItem(key) || '[]'), keep = list.filter((x) => x.q !== qid);
+      if (keep.length === list.length && b === 'rockworld.inbox') keep.push({ t: clock.now().toISOString(), kind: 'unsend', q: qid });
+      localStorage.setItem(key, JSON.stringify(keep.slice(-400)));
+    } catch {}
+  }
 }
 // The grown-ups test space: the same game with endless blocks, Fire now and Start again, saved apart from the children.
 function openRockTest() {

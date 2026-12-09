@@ -1,8 +1,10 @@
 // 🪙± Coins from the front board (18 Nov 2026).
-// Any grown-up taps 🪙± on a child's column (no PIN) and picks a good or hard moment. It waits (⏳) until a
-// grown-up checks it at night with the PIN: ✓ Keep adds or takes the coins (as a Grown-ups coin change, so it
-// shows in their history) and sends a Build on the Rock piece: a gem for a good moment, wood, hay or stubble
-// for a hard one. ✕ Not quite drops it. Saved in IndexedDB as 'quickLog'.
+// Any grown-up taps 🪙± on a child's column (no PIN) and picks a good or hard moment. Its building piece goes to Rock World
+// straight away (9 Dec 2026, Joel: "Yes, straight away ... when it happens they can see a flash of what is happening"):
+// a gem for a good moment, wood, hay, stubble or chaff for a hard one, and a full-screen flash shows it landing on their
+// building. The coins wait (⏳) until a grown-up checks it at night with the PIN: ✓ Keep adds or takes the coins (as a
+// Grown-ups coin change, so it shows in their history); ✕ Not quite drops it and takes the piece back off the building.
+// Saved in IndexedDB as 'quickLog'. Moments logged before 9 Dec (no 'sent') still send their piece at ✓ Keep.
 
 export const GOOD = [
   { id: 'obey', icon: '🙋', label: 'Obeyed straight away', fruit: 'f' },   // 24 Nov 2026 (Joel): obeying straight away is a key thing to work on
@@ -16,9 +18,9 @@ export const GOOD = [
 // 1 Cor 3:12: wood, hay, stubble. Bigger things are wood, unkind words are hay, the small grumbles stubble.
 export const HARD = [
   { id: 'tantrum', icon: '😡', label: 'Tantrum', material: 'wood' },   // a blow-up: wood (content.js: wood = fights and blow-ups)
-  { id: 'listen', icon: '🙉', label: "Didn't listen", material: 'stubble' },
+  { id: 'listen', icon: '🙉', label: "Didn't listen", material: 'chaff' },   // 9 Dec 2026: chaff (Psalm 1:4), the worst piece
   { id: 'unkind', icon: '🗯️', label: 'Unkind words', material: 'hay' },
-  { id: 'rude', icon: '😤', label: 'Rude', material: 'hay' },
+  { id: 'rude', icon: '😤', label: 'Rude', material: 'chaff' },
   { id: 'fight', icon: '🥊', label: 'Fighting', material: 'wood' },
   { id: 'disobeyed', icon: '🙅', label: 'Disobeyed', material: 'wood' },
 ];
@@ -27,7 +29,7 @@ const AMOUNTS = [1, 2, 5];
 const GEM_COLOR = { k: '#ec4899', l: '#ef4444', j: '#facc15', r: '#22c55e', b: '#38bdf8', t: '#a855f7', f: '#f97316', p: '#14b8a6', e: '#f9a8d4' };
 // Build on the Rock fruit codes → the Fruit Friend who jumps out with the gem (js/fruit-art.js).
 const FRIEND_OF = { l: 'love', j: 'joy', p: 'peace', t: 'patience', k: 'kindness', b: 'goodness', f: 'faithfulness', e: 'gentleness', r: 'selfcontrol' };
-const MATERIAL = { wood: '🪵 wood', hay: '🌾 hay', stubble: '🥀 stubble' };
+const MATERIAL = { wood: '🪵 wood', hay: '🌾 hay', stubble: '🥀 stubble', chaff: '🪰 chaff' };
 
 import { FRIENDS } from './fruit-art.js';
 
@@ -39,6 +41,9 @@ export function createQuick(ctx) {
   const waitingFor = (id) => list().filter((q) => q.kidId === id && q.status === 'waiting');
   const waitingAll = () => list().filter((q) => q.status === 'waiting');
   const signed = (n) => (n > 0 ? `+${n}` : `−${-n}`);
+
+  // The building piece for a moment; q ties it to the moment so ✕ Not quite can take it back.
+  const pieceOf = (q) => (q.n > 0 ? { kind: 'gem', fruit: q.fruit, label: q.label, q: q.id } : { kind: 'straw', material: q.material, moment: q.kind, label: q.label, q: q.id });
 
   async function load() { state.quickLog = (await ctx.kvGet('quickLog')) || []; }
 
@@ -86,15 +91,17 @@ export function createQuick(ctx) {
       if (ds.amt) amount = Number(ds.amt);
       if (ds.good || ds.hard) {
         const m = ds.good ? GOOD.find((g) => g.id === ds.good) : HARD.find((h) => h.id === ds.hard);
-        list().push({ id: `q${Date.now().toString(36)}`, kidId: id, kind: m.id, icon: m.icon, label: m.label, fruit: m.fruit, material: m.material,
-          n: ds.good ? amount : -amount, t: ctx.clock.now().toISOString(), status: 'waiting' });
+        const q = { id: `q${Date.now().toString(36)}`, kidId: id, kind: m.id, icon: m.icon, label: m.label, fruit: m.fruit, material: m.material,
+          n: ds.good ? amount : -amount, t: ctx.clock.now().toISOString(), status: 'waiting', sent: true };
+        list().push(q);
+        ctx.sendToRock(id, pieceOf(q));   // straight to the building (9 Dec 2026)
         await save();
         // 24 Nov 2026 (Joel): the sheet stays open (on the same list) so several can be logged in a row.
         el.querySelector('.farm-sheet').innerHTML = draw();
         ctx.renderKid();
         return bigMoment(k, m, !!ds.good);
       }
-      if (ds.undoQuick) { state.quickLog = list().filter((q) => q.id !== ds.undoQuick); await save(); }
+      if (ds.undoQuick) { const u = list().find((q) => q.id === ds.undoQuick); if (u?.sent) ctx.unsendRock(u.kidId, u.id); state.quickLog = list().filter((q) => q.id !== ds.undoQuick); await save(); }
       el.querySelector('.farm-sheet').innerHTML = draw();
       ctx.renderKid();
     });
@@ -113,35 +120,37 @@ export function createQuick(ctx) {
   ];
   let sadTurn = Math.floor(Math.random() * SAD_LINES.length);
   function bigMoment(k, m, good) {
-    const [sadHead, sadSay] = SAD_LINES[sadTurn++ % SAD_LINES.length];
+    const word = { wood: 'wood', hay: 'hay', stubble: 'stubble', chaff: 'chaff' }[m.material] || 'hay';
+    const [sadHead, sadSay] = SAD_LINES[sadTurn++ % SAD_LINES.length].map((x) => x.replace('hay and stubble', word));   // 9 Dec 2026: name the real block
     document.querySelector('.big-moment')?.remove();
     const ov = document.createElement('div');
     ov.className = `big-moment ${good ? 'bm-good' : 'bm-sad'}`;
     const c = GEM_COLOR[m.fruit] || '#38bdf8';
     const friend = good && FRIENDS[FRIEND_OF[m.fruit]];
     const bits = good ? Array.from({ length: 12 }, (_, i) => `<i class="bm-spark ${['gold', 'silver', 'gem'][i % 3]}" style="--c:${c}"></i>`).join('') : '';
+    // 9 Dec 2026 (Joel: "when it happens they can see a flash of what is happening"): a little building, and the new
+    // piece drops onto its top and lands with a puff: the gem for a good moment, the wood / hay / stubble / chaff for a hard one.
+    const mat = good ? 'gem' : (m.material || 'hay');
+    const build = `<div class="bm-build" aria-hidden="true">
+        <i class="bb-drop bb-${mat}" style="--c:${c}">${mat === 'chaff' ? '<b class="bb-fly">🪰</b><b class="bb-fly f2">🪰</b>' : ''}</i><i class="bb-puff"></i>
+        <span class="bb gold"></span><span class="bb silver"></span><span class="bb gem" style="--c:#38bdf8"></span><span class="bb gold"></span>
+        <span class="bb silver"></span><span class="bb gold"></span><span class="bb silver"></span><span class="bb gem" style="--c:#ec4899"></span>
+        <span class="bb-rock"></span></div>`;
+    const MAT_SAY = { wood: '🪵 A wood block', hay: '🌾 A hay block', stubble: '🥀 A stubble block', chaff: '🪰 A chaff block' };
     ov.innerHTML = good
       ? `<div class="bm-burst"></div>${bits}
-        <div class="bm-row">
-        <svg class="bm-gem" viewBox="0 0 200 180" style="--gem:${c}" aria-hidden="true">
-          <polygon points="50,10 150,10 195,62 100,175 5,62" fill="${c}"/>
-          <polygon points="50,10 75,62 5,62" fill="#fff" opacity=".45"/><polygon points="150,10 125,62 195,62" fill="#000" opacity=".12"/>
-          <polygon points="50,10 150,10 125,62 75,62" fill="#fff" opacity=".28"/><polygon points="75,62 125,62 100,175" fill="#fff" opacity=".18"/>
-          <polygon points="5,62 75,62 100,175" fill="#000" opacity=".08"/><polygon points="195,62 125,62 100,175" fill="#000" opacity=".2"/>
-          <polygon points="62,22 88,22 72,44" fill="#fff" opacity=".85"/></svg>
-        ${friend ? `<div class="bm-friend">${friend.svg}</div>` : ''}</div>
-        <h2>WOW, ${esc(k.name)}!</h2><p>${m.icon} ${esc(m.label)}! A big gem for you! 💎</p>
-        <small>It goes on your building tonight, when a grown-up says yes.</small>`
-      : `<div class="bm-pile"><span>🌾</span><span>🌾</span><span>🌾</span><span>🌾</span><span>🌾</span><span>🌾</span>
-          <i class="bm-fly">🪰</i><i class="bm-fly f2">🪰</i><b class="bm-stink">〰️</b><b class="bm-stink s2">〰️</b><b class="bm-stink s3">〰️</b></div>
-        <h2>${sadHead}</h2><p>${m.icon} ${esc(m.label)}. Let's make it right. 💛</p>
-        <small>It goes on your building tonight, when a grown-up says yes.</small>`;
+        <div class="bm-row">${build}${friend ? `<div class="bm-friend">${friend.svg}</div>` : ''}</div>
+        <h2>WOW, ${esc(k.name)}!</h2><p>${m.icon} ${esc(m.label)}! A gem for your building! 💎</p>
+        <small>It's on your building now. Go and build with it!</small>`
+      : `<div class="bm-row">${build}</div>
+        <h2>${sadHead}</h2><p>${m.icon} ${esc(m.label)}. ${MAT_SAY[mat] || MAT_SAY.hay} landed on your building.</p>
+        <small>Say sorry and make a plan. Let's make it right. 💛</small>`;
     document.body.appendChild(ov);
-    if (good) { ctx.chime?.(); ctx.speak?.(`Wow, ${k.name}! ${m.label}! A big gem for you!`); }
+    if (good) { ctx.chime?.(); ctx.speak?.(`Wow, ${k.name}! ${m.label}! A gem for your building!`); }
     else ctx.speak?.(sadSay);
     const close = () => ov.remove();
     ov.addEventListener('click', close);
-    setTimeout(close, good ? 4500 : 3500);
+    setTimeout(close, good ? 4500 : 4200);
   }
 
   // One waiting row. check = true shows ✓ Keep / ✕ Not quite (night check); false shows a remove button (front board).
@@ -180,7 +189,8 @@ export function createQuick(ctx) {
     if (!q || q.status !== 'waiting') return false;
     q.status = ds.keep ? 'kept' : 'dropped';
     q.checkedAt = ctx.clock.now().toISOString();
-    ctx.sendToRock(q.kidId, { kind: 'night' });   // a night a grown-up checked: it counts toward the child's level in Build on the Rock (once a night)
+    ctx.sendToRock(q.kidId, { kind: 'night' });
+    if (!ds.keep && q.sent) ctx.unsendRock(q.kidId, q.id);   // ✕ Not quite: the piece comes back off the building   // a night a grown-up checked: it counts toward the child's level in Build on the Rock (once a night)
     if (ds.keep) {
       // A kept moment is a coin change like the ones in Grown-ups → coins (it shows in their history), never below zero.
       const have = ctx.coinsOf(q.kidId);
@@ -189,8 +199,10 @@ export function createQuick(ctx) {
         state.coinAdjust = [...(state.coinAdjust || []), { kidId: q.kidId, n, why: `${q.icon} ${q.label}`, t: q.checkedAt, quick: q.id }];
         await ctx.kvSet('coinAdjust', state.coinAdjust);
       }
-      ctx.sendToRock(q.kidId, q.n > 0 ? { kind: 'gem', fruit: q.fruit, label: q.label } : { kind: 'straw', material: q.material, moment: q.kind, label: q.label });
-      ctx.toast(`🏰 Sent to ${esc(ctx.kid(q.kidId)?.name || '')}'s building: ${q.icon} ${esc(q.label)} (${q.n > 0 ? '💎 gem' : MATERIAL[q.material]})`);
+      if (!q.sent) {   // logged before 9 Dec 2026: its piece goes now
+        ctx.sendToRock(q.kidId, pieceOf(q));
+        ctx.toast(`🏰 Sent to ${esc(ctx.kid(q.kidId)?.name || '')}'s building: ${q.icon} ${esc(q.label)} (${q.n > 0 ? '💎 gem' : MATERIAL[q.material]})`);
+      }
     }
     await save();
     await ctx.refreshSummary();
