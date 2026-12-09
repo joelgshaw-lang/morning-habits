@@ -1,6 +1,6 @@
 // Offline support: serve from cache first, refresh the cache in the background.
 // Bump VERSION when you deploy a change so old files are cleared.
-const VERSION = 'v92';   // (9 Dec 2026) morning building minute shows after chores any time before noon (was only until 7:30)
+const VERSION = 'v93';   // (9 Dec 2026) Rock World: turn + Find me buttons, second round of a plan, weak block pulled out
 const CACHE = `morning-${VERSION}`;
 // The app itself. An update only installs if every one of these downloads, so keep this list short.
 const ASSETS = [

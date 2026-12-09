@@ -38,7 +38,7 @@
       doorHave: 'Add a door so someone can come in. Tap Door in your tray, then tap your wall where the door goes.',   /* play round 7: no Make when it is already in the tray */
       furn: 'Make it cosy: put 2 things inside (a bed, a table or a lamp).',
       done: 'Your home is finished! Pick a plan in 📐 Plans, make your house bigger, or build in the family middle.',
-      nextPlan: 'The {name} is finished! Pick your next build in 📐 Plans.',
+      nextPlan: 'The {name} is finished! Build it again, or pick your next build in 📐 Plans.',
       saveFor: 'The {name} is finished! Save silver and gems for the {next} in 📐 Plans.',
       broken: { 6: 'Your home has a gap. Build it back so your sheep can come home.', 8: 'Your home has a gap. Build it back so your sheep can come home.', 12: 'Your home has a gap. Build it back and your sheep comes home.' }
     },
@@ -272,7 +272,7 @@
       title: '📝 My plan for tomorrow',
       text: { 6: 'Jesus has forgiven you. Now pick a plan, so {area} happens less tomorrow. Say it out loud!', 8: 'You are forgiven. Now pick one plan, so {area} happens less tomorrow. Say it out loud, then try it once now.', 12: 'Forgiven. Turning around is the next step: pick one plan for {area} tomorrow. Say it, picture when it will happen, and try it once now.' },
       own: '✏️ My own plan (made with a grown-up)', ownText: 'the plan I made with a grown-up.', ownNote: 'Work it out together tonight',
-      made: { 6: '📝 Your plan: {plan} The weak block is out, and a wooden platform holds its place for now. Do less tomorrow, and you can fill it in for good!', 8: '📝 Your plan: {plan} The weak block is out, and a temporary platform holds its place until tomorrow shows the change. Do less tomorrow, and you can fill it in for good.', 12: '📝 Plan: {plan} The weak block is out; a temporary platform holds its place until tomorrow shows the change. Show the change tomorrow, and you can fill it in for good.' }
+      made: { 6: '📝 Your plan: {plan} Look: the weak block came right out, and a wooden platform holds its place for now. Do less tomorrow, and you can fill it in for good!', 8: '📝 Your plan: {plan} Look: the weak block came right out, and a temporary platform holds its place until tomorrow shows the change. Do less tomorrow, and you can fill it in for good.', 12: '📝 Plan: {plan} The weak block came right out; a temporary platform holds its place until tomorrow shows the change. Show the change tomorrow, and you can fill it in for good.' }
     },
     putBack: { done: '↩️ {blocks} back in your pieces.', none: 'That is all the putting back for today.' },
     treasure: 'Something new is shining on the Rock.',

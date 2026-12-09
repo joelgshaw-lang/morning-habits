@@ -397,6 +397,12 @@ test('plans: bought with gold, silver and gems, put on the plot, and finished by
   R.planCells('cottage').forEach(function (q) { if (q[3] === 'd') return; put(s, q[3] || 'S', 6 + q[0], q[1], 6 + q[2]); });
   var ev = kinds(R.checkMiles(s)); assert(ev.indexOf('planDone:cottage') >= 0, ev.join()); assert(ev.indexOf('mile:home') >= 0, 'a finished cottage is a home');
   assert(R.planStatus(s).done); assert.deepEqual(kinds(R.checkMiles(s)).filter(function (e) { return /plan/.test(e); }), [], 'celebrated once');
+  // 9 Dec 2026: a second round counts again (sticker and chest), and only once
+  var st0 = s.stickers.length; assert(R.usePlan(s, 'cottage', 16, 6).ok, 'build it again'); assert.equal(s.plans.active.round, 2);
+  R.planCells('cottage').forEach(function (q) { if (q[3] === 'd') return; put(s, q[3] || 'S', 16 + q[0], q[1], 6 + q[2]); });
+  var ev2 = R.checkMiles(s).filter(function (e) { return e.kind === 'planDone'; }); assert(ev2.length === 1 && ev2[0].round === 2, 'second round finished');
+  assert.equal(s.stickers.length, st0 + 1); assert.deepEqual(kinds(R.checkMiles(s)).filter(function (e) { return /plan/.test(e); }), [], 'round 2 celebrated once');
+  delete s.plans.active.fin; delete s.plans.active.round; assert.deepEqual(kinds(R.checkMiles(s)).filter(function (e) { return /plan/.test(e); }), [], 'a plan finished before the update is not counted twice');
   R.CONFIG.plans.forEach(function (p) { var cs = R.planCells(p.id); assert(cs.length > 50, p.id); assert(cs.every(function (q) { return q[1] < C.maxY; }), p.id + ' fits under the sky');
     var t = kid(); t.plans.owned.push(p.id); var sp = R.planSpot(t, p.id, C.plot >> 1, C.plot >> 1); assert(R.usePlan(t, p.id, sp.x0, sp.z0).ok, p.id + ' fits on the plot');
     cs.forEach(function (q) { if (q[3] === 'd') return; put(t, q[3] || 'S', sp.x0 + q[0], q[1], sp.z0 + q[2]); });

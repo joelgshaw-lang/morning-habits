@@ -27,7 +27,7 @@ button:disabled{opacity:.4}
 #goal{flex:1 1 280px;min-width:0;background:rgba(38,27,77,.94);border:2px solid var(--gold);border-radius:14px;padding:8px 12px;font-size:15px}
 #goal b{color:var(--gold)}
 #goal small{display:block;color:var(--mut);font-weight:600;font-size:13px;margin-top:2px}
-#side{position:fixed;right:max(16px,env(safe-area-inset-right,0px));top:calc(8px + env(safe-area-inset-top,0px));bottom:calc(150px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;justify-content:flex-start;gap:8px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none}
+#side{position:fixed;right:max(16px,env(safe-area-inset-right,0px));top:calc(8px + env(safe-area-inset-top,0px));bottom:calc(158px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;justify-content:flex-start;gap:8px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none}
 #side::after{content:"";flex:1 1 0}
 #side button{width:72px;min-height:58px;font-size:12.5px;line-height:1.1;padding:4px}
 #side .big{font-size:22px;display:block}
@@ -35,12 +35,15 @@ button:disabled{opacity:.4}
 #side .fire{border-color:var(--warn);background:#5a2a2a}
 #bottom{position:fixed;left:max(16px,env(safe-area-inset-left,0px));right:calc(max(16px,env(safe-area-inset-right,0px)) + 84px);bottom:calc(8px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:6px;pointer-events:none}
 #bottom>*{pointer-events:auto}
-#say{cursor:pointer;align-self:flex-start;margin-left:150px;max-width:min(640px,100%);background:rgba(27,19,56,.95);border:2px solid var(--line);border-radius:14px;padding:8px 12px;font-size:16px}
+#say{cursor:pointer;align-self:flex-start;margin-left:150px;max-width:min(640px,100%,calc(100vw - 392px));background:rgba(27,19,56,.95);border:2px solid var(--line);border-radius:14px;padding:8px 12px;font-size:16px}
 #say:empty{display:none}
 #stick{position:fixed;left:max(16px,env(safe-area-inset-left,0px));bottom:calc(112px + env(safe-area-inset-bottom,0px));width:132px;height:132px;border-radius:50%;background:rgba(38,27,77,.55);border:2px solid var(--line);touch-action:none;z-index:2}
 #knob{position:absolute;left:36px;top:36px;width:56px;height:56px;border-radius:50%;background:var(--panel2);border:3px solid var(--gold);pointer-events:none;box-shadow:0 2px 8px rgba(0,0,0,.4)}
 #jumpBtn{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(12px + env(safe-area-inset-bottom,0px));width:72px;height:72px;border-radius:50%;padding:0;font-size:12.5px;line-height:1.1;z-index:2;background:rgba(51,38,106,.92)}   /* 29 Nov 2026: the right thumb jumps, under the side buttons */
 #jumpBtn .big{font-size:24px;display:block}
+#viewPad{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(92px + env(safe-area-inset-bottom,0px));display:flex;gap:6px;z-index:2}
+#viewPad button{width:60px;height:58px;padding:2px;font-size:11.5px;line-height:1.1;background:rgba(51,38,106,.92)}
+#viewPad .big{font-size:24px;display:block;line-height:1}
 #stick small{position:absolute;left:0;right:0;bottom:-20px;text-align:center;font-size:12px;color:var(--mut)}
 #cross{position:fixed;left:50%;top:50%;width:22px;height:22px;margin:-11px 0 0 -11px;pointer-events:none;z-index:1}
 #cross:before,#cross:after{content:"";position:absolute;background:rgba(255,255,255,.85);box-shadow:0 0 2px rgba(0,0,0,.6)}
@@ -162,6 +165,11 @@ button:disabled{opacity:.4}
 </div>
 <div id="stick" aria-label="Walk: push the stick"><div id="knob"></div><small>Walk</small></div>
 <button id="jumpBtn" aria-label="Jump"><span class="big">⤴️</span>Jump</button>
+<div id="viewPad">   <!-- 9 Dec 2026 (Joel: "sort out the navigation"): big buttons to turn the view and find the builder again -->
+  <button id="turnL" aria-label="Turn the view left"><span class="big">⟲</span>Turn</button>
+  <button id="findMe" aria-label="Find my builder"><span class="big">🎯</span>Find me</button>
+  <button id="turnR" aria-label="Turn the view right"><span class="big">⟳</span>Turn</button>
+</div>
 
 <div id="demoBar" hidden><div><b id="demoTitle"></b><p id="demoText"></p></div><div class="dbtn"><button id="demoStop">Stop</button><button id="demoNext" class="yes">Next ▶</button></div></div>
 <div class="sheet" id="focusSheet" hidden><div class="card">
@@ -265,8 +273,8 @@ button:disabled{opacity:.4}
 </div></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="world-rules.js?v=31"></script>
-<script src="world-content.js?v=31"></script>
+<script src="world-rules.js?v=32"></script>
+<script src="world-content.js?v=32"></script>
 <script type="module">
 'use strict';
 /* Rock World, the page (slice 2). The rules live in world-rules.js, the words in world-content.js.
@@ -1006,7 +1014,11 @@ function after(events,extra,quiet){rebuild();unstick();const won=[];
   if(pd){const pn=R.planOf(pd.id),home=(events||[]).some(e=>e.kind==='mile'&&e.id==='home');won.length=0;won.push(w('plan.done',{name:pn.name})+(home?' '+w('plan.isHome'):'')+((events||[]).some(e=>e.kind==='chest')?' '+w('yay.chest'):''))}   /* one short line, not a list (round 4) */
 
   const evk=(events||[]).map(e=>e.kind+(e.id||''));
-  (events||[]).forEach(e=>{if(e.kind==='planDone'){const pn=R.planOf(e.id);queueAct({pose:'cheer',say:'🎉 The '+pn.name+' is finished!',dur:2.4})}});
+  (events||[]).forEach(e=>{if(e.kind==='planDone'){const pn=R.planOf(e.id);queueAct({pose:'cheer',say:'🎉 The '+pn.name+' is finished!',dur:2.4});
+    /* 9 Dec 2026 (Joel: "after finishing a plan, can they do a second round? Make it clear"): a clear choice of what comes next */
+    if(!TOUCH&&!demo&&!quiet)setTimeout(()=>{if(busyModal()||buildOver)return;const r=e.round||1;
+      ask('🎉 The '+pn.name+' is finished'+(r>1?' again! Round '+r:'!'),'What next? Build it again somewhere new: every round earns another treasure chest. Or pick a different plan, or build your own way.',
+        '🔁 Build it again','🏗️ My own way',()=>usePlanHere(e.id),{alt:{label:'📐 Pick another plan',fn:()=>{drawPlans();$('plansSheet').hidden=false}},no:()=>{R.clearPlan(S);save();rebuild();draw()}})},3200)}});
   if(evk.includes('milehome'))queueAct({pose:'cheer',say:'🏠 Thank you, Jesus, for a home!',dur:2.2});
   else if(evk.includes('mended'))queueAct({pose:'cheer',say:'🐑 Found you! Home again.',dur:2.2});
   if(!quiet){const words=[];if(lesson)words.push('🏖️ '+w('sandLesson'));if(won.length)words.push('🎉 '+won.join(' '));if(extra)words.push(extra);if(words.length)say(words.join(' '),lesson)}
@@ -1146,9 +1158,10 @@ function planFinish(how){clearInterval(prT);$('practiceSheet').hidden=true;const
 $('prDone').onclick=()=>planFinish('practise');$('prDrawDone').onclick=()=>planFinish('draw');$('prToDraw').onclick=drawMode;$('prToDo').onclick=practiseMode;
 $('prClear').onclick=()=>{const c=$('prCanvas'),g=c.getContext('2d');g.fillStyle='#fffdf6';g.fillRect(0,0,c.width,c.height);if(prDraw)prDraw.ink=0;$('prDrawDone').disabled=true};
 $('prCancel').onclick=$('prCancel2').onclick=()=>{clearInterval(prT);prDraw=null;$('practiceSheet').hidden=true};
-function planMade(i,how,pic){const row=planRow;if(!row)return;const r=R.planMake(S,row.area,i);if(!r.ok){say(r.why==='oneToday'?w('heart.planTomorrow'):r.why==='sorryFirst'?w('hay.cant.sorryFirst'):'');return}
+function planMade(i,how,pic){const row=planRow;if(!row)return;const before={};row.keys.forEach(k=>{if(S.b[k])before[k]=Object.assign({},S.b[k])});const r=R.planMake(S,row.area,i);if(!r.ok){say(r.why==='oneToday'?w('heart.planTomorrow'):r.why==='sorryFirst'?w('hay.cant.sorryFirst'):'');return}
   row.keys.forEach(k=>pops.set(k,0));hearts(3);if(pic){S.planPics=S.planPics||{};S.planPics[row.area]=pic}else if(S.planPics)delete S.planPics[row.area];   /* one small drawing per hard moment, the latest only */
-  queueAct({pose:'cheer',say:how==='draw'?'🖍️ I drew my plan!':'🎭 I practised it!',stay:true,dur:1.6});heartHelp=row.area+'platform';heartAfter(r.events||[]);say(w(how==='draw'?'practice.drawn':'practice.practised')+' '+w('plan2.made',{plan:planText(row.area,i)}),true)}
+  queueAct({pose:'cheer',say:how==='draw'?'🖍️ I drew my plan!':'🎭 I practised it!',stay:true,dur:1.6});
+  {const ks=row.keys.filter(k=>before[k]&&S.b[k]&&S.b[k].pf!=null);if(ks.length){const[hx,hy,hz]=U(ks[0]);if(!fp)focusOn(new THREE.Vector3(hx+.5,0,hz+.5));animPull(ks,before,.5);queueAct({pose:'cheer',say:'🙌 Out it comes!',dur:1.6})}}heartHelp=row.area+'platform';heartAfter(r.events||[]);say(w(how==='draw'?'practice.drawn':'practice.practised')+' '+w('plan2.made',{plan:planText(row.area,i)}),true)}
 function heartFill(row){const kind=R.count(S,'P')>0?'P':['G','S','M'].find(k=>R.count(S,k)>0);if(!kind){say(w('heart.pfNoPiece'));return}
   const r=R.fillArea(S,row.area,kind);if(!r.ok){say(r.why==='none'?w('heart.pfNoPiece'):'');return}if(S.planPics&&!R.heartList(S).some(x=>x.area===row.area&&x.state==='platform'))delete S.planPics[row.area];
   row.keys.forEach(k=>pops.set(k,0));swing();hearts(5);queueAct({pose:'cheer',say:r.pearls?'🦪 Fruit of a changed heart!':'🎉 Filled in for good!',stay:true,dur:1.8});heartAfter(r.events);say(w(r.pearls?'heart.pfFilledPearl':'heart.pfFilled')+(r.events.some(e=>e.id==='changed')?' '+w('yay.changed'):''),true)}
@@ -1211,13 +1224,13 @@ function costWords(c){return Object.keys(c).map(k=>c[k]+' '+(k==='M'?'gems':pnam
 function drawPlans(){const l=$('plansList');l.innerHTML='';const pl=S.plans,act=pl.active&&pl.active.id;
   R.CONFIG.plans.forEach(p=>{const own=pl.owned.includes(p.id),done=pl.done.includes(p.id),d=document.createElement('div');d.className='plan'+(act===p.id?' on':'');
     const cv=document.createElement('canvas');planPic(p.id,cv);d.appendChild(cv);
-    const n=R.planCells(p.id).length,t=document.createElement('div');t.innerHTML='<b>'+p.icon+' '+p.name+'</b><br><small>'+n+' blocks'+(done?' · ✅ built':'')+'</small>';d.appendChild(t);
+    const n=R.planCells(p.id).length,t=document.createElement('div');const rn=(pl.rounds||{})[p.id]||(done?1:0);t.innerHTML='<b>'+p.icon+' '+p.name+'</b><br><small>'+n+' blocks'+(done?' · ✅ built'+(rn>1?' × '+rn:''):'')+'</small>';d.appendChild(t);
     const b=document.createElement('button');
     if(!own){const can=R.canBuyPlan(S,p.id);b.textContent=(can?'Use ':'Needs ')+costWords(p.cost);b.disabled=!can;if(can)b.className='yes';
       b.onclick=()=>{if(!R.buyPlan(S,p.id).ok)return;save();drawPlans();draw();say(w('plan.bought',{name:p.name}))}}
     else if(act===p.id){b.textContent='Put the plan away';b.onclick=()=>{R.clearPlan(S);save();rebuild();drawPlans();draw()};
       const st=R.planStatus(S);if(st&&!st.filled){const mv=document.createElement('button');mv.textContent='📍 Move it next to my builder';mv.onclick=()=>{if(S.plans.spots)delete S.plans.spots[p.id];R.clearPlan(S);usePlanHere(p.id);if(!S.plans.active){save();rebuild();drawPlans();draw()}};d.appendChild(mv)}}
-    else{b.textContent=done?'Build it again':'Build this one';b.className='yes';b.onclick=()=>usePlanHere(p.id)}
+    else{b.textContent=done?'🔁 Build it again (round '+(rn+1)+')':'Build this one';b.className='yes';b.onclick=()=>usePlanHere(p.id)}
     d.appendChild(b);l.appendChild(d)});
   $('plansNote').textContent=w('plan.note')}
 function usePlanHere(id){const sp=R.planSpot(S,id,S.ui.bx,S.ui.bz,[Math.floor(S.ui.bx),Math.floor(S.ui.bz)]);if(!sp||!R.usePlan(S,id,sp.x0,sp.z0).ok){say(w('plan.noFit'));return}S.ui.planHide=false;   /* a new plan always starts with its outline showing */
@@ -1266,6 +1279,11 @@ function animGone(keys,before,burn,delay){keys.forEach((k,i)=>{const b=before[k]
   const m=b.t==='D'?box(.9,1.9,.28,0x8a5a34,0,0,0):(b.t==='M'||b.t==='X')&&!burn?cutSolo(b,x,y,z):b.t==='M'?gemMesh(b):new THREE.Mesh(BEV[b.t]?bevelGeo(BEV[b.t],PEAK[b.t],EDGEU[b.t]):CUBE,burn?matFor(b).clone():matFor(b));m.position.set(x+.5,y+(b.t==='D'?.95:.5),z+.5);world.add(m);
   if(burn&&m.material&&m.material.emissive){m.material.emissive.copy(col(0xff5a00));m.material.emissiveIntensity=1}
   falls.push({m,burn,t:-(delay||0)-(burn?i*.08:Math.random()*.5),vy:0,w:Math.random()*4-2})})}
+/* 9 Dec 2026 (Joel: "when they say sorry and make a plan, make it clearer that it gets pulled out"): the weak block wiggles,
+   lifts up out of the wall, spins and floats away, while the platform pops into its place */
+function animPull(keys,before,delay){keys.forEach((k,i)=>{const b=before[k];if(!b)return;const[x,y,z]=U(k);
+  const m=new THREE.Mesh(BEV[b.t]?bevelGeo(BEV[b.t],PEAK[b.t],EDGEU[b.t]):CUBE,matFor(b).clone());m.material.transparent=true;m.position.set(x+.5,y+.5,z+.5);world.add(m);
+  falls.push({m,pull:true,t:-(delay||0)-i*.2,x0:x+.5,y0:y+.5,z0:z+.5})})}
 const smokeMat=new THREE.SpriteMaterial({map:(()=>{const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d'),gr=g.createRadialGradient(32,32,2,32,32,30);gr.addColorStop(0,'rgba(220,220,230,.85)');gr.addColorStop(1,'rgba(200,200,210,0)');g.fillStyle=gr;g.fillRect(0,0,64,64);return new THREE.CanvasTexture(c)})(),transparent:true,depthWrite:false});
 function smokeOn(keys){keys.forEach((k,i)=>{const[x,y,z]=U(k);for(let j=0;j<3;j++){const sp=new THREE.Sprite(smokeMat.clone());sp.position.set(x+.5+(Math.random()-.5)*.4,y+1,z+.5+(Math.random()-.5)*.4);sp.scale.setScalar(.01);world.add(sp);falls.push({m:sp,smoke:true,t:-(i*.1+j*.35)-.6})}})}
 function runNight(kind){const before=JSON.parse(JSON.stringify(S.b));let out;
@@ -1289,6 +1307,17 @@ function niceDist(){return Math.max(9,Math.min(30,viewH()/(2*tanH*62)))}   /* a 
 function blockPx(p){return viewH()/(2*camera.position.distanceTo(p)*Math.tan(camera.fov*Math.PI/360))}
 function focusOn(p,near){goalT.set(Math.max(-2,Math.min(P+12,p.x)),1,Math.max(-2,Math.min(P+2,p.z)));if(near)dist=niceDist();want()}
 $('insideBtn').onclick=()=>{fp=!fp;if(fp){fyaw=yaw+Math.PI;fpitch=-.12;say(w('insideHint'))}else{focusOn(new THREE.Vector3(S.ui.bx,0,S.ui.bz));say(w('outsideHint'))}draw()};
+/* 9 Dec 2026 (Joel: "sort out the navigation"): ⟲ ⟳ turn the view an eighth of the way round (smoothly), 🎯 Find me brings the
+   camera back to the builder at the usual height and distance. Dragging one finger still turns the view too. */
+let yawT=null,fyawT=null;
+function turnView(dir){const a=dir*Math.PI/4;if(fp)fyawT=(fyawT??fyaw)+a;else{lookUp=false;yawT=(yawT??yaw)+a}want()}
+/* the view pad sits just above the tray (which is taller upright or with many pieces), and the side buttons stop above the pad */
+function placePad(){try{const tr=$('tray').getBoundingClientRect(),vp=$('viewPad');if(!tr.height)return;const b=Math.max(84,Math.round(innerHeight-tr.top+6));
+  vp.style.bottom=b+'px';$('side').style.bottom=(b+vp.offsetHeight+8)+'px'}catch(e){}}
+addEventListener('resize',placePad);try{new ResizeObserver(placePad).observe($('tray'))}catch(e){}setTimeout(placePad,0);
+$('turnL').onclick=()=>turnView(-1);$('turnR').onclick=()=>turnView(1);
+$('findMe').onclick=()=>{if(fp){fp=false;draw()}lookUp=false;focusCut=null;pitch=.85;dist=niceDist();goalT.set(S.ui.bx,1,S.ui.bz);want();
+  queueAct({pose:'cheer',say:'👋 Here I am!',dur:1.2})};
 $('zin').onclick=()=>{dist=Math.max(6,dist-4);want()};$('zout').onclick=()=>{dist=Math.min(60,dist+4);want()};
 const ptrs=new Map();let moved=0,pinch0=0,mid0=null,holdT=0,held=false;
 function hold(cx,cy){if(busyModal()||TOUCH)return;const h=hitAt(cx,cy);if(!h||!h.k)return;const b=S.b[h.k];if(!b||b.t==='H'||b.t==='P')return;held=true;pickUp(h.k)}
@@ -1301,7 +1330,7 @@ canvas.addEventListener('pointermove',e=>{const p=ptrs.get(e.pointerId);if(!p)re
       goalT.x-=Math.cos(yaw)*mx+Math.sin(yaw)*my;goalT.z-=-Math.sin(yaw)*mx+Math.cos(yaw)*my;goalT.x=Math.max(-4,Math.min(P+14,goalT.x));goalT.z=Math.max(-4,Math.min(P+4,goalT.z));tgt.copy(goalT)}
     mid0=m;want();return}
   moved+=Math.abs(dx)+Math.abs(dy);if(moved<10)return;
-  if(fp){fyaw-=dx*.006;fpitch=Math.max(-1.2,Math.min(1.2,fpitch-dy*.005))}else{yaw-=dx*.008;pitch=Math.max(.2,Math.min(1.45,pitch+dy*.006))}want()});
+  yawT=fyawT=null;if(fp){fyaw-=dx*.006;fpitch=Math.max(-1.2,Math.min(1.2,fpitch-dy*.005))}else{yaw-=dx*.008;pitch=Math.max(.2,Math.min(1.45,pitch+dy*.006))}want()});
 function up(e){const had=ptrs.has(e.pointerId);ptrs.delete(e.pointerId);clearTimeout(holdT);if(ptrs.size<2){pinch0=0;mid0=null}if(had&&ptrs.size===0&&moved<10&&!held&&e.type==='pointerup')safeTap(e.clientX,e.clientY)}
 const safeTap=guard(function tapGuarded(x,y){tap(x,y)});
 canvas.addEventListener('pointerup',up);canvas.addEventListener('pointercancel',up);
@@ -1431,6 +1460,10 @@ function anim(dt){let busy=moodStep(dt);
   if(pops.size){busy=true;let done=false;pops.forEach((t,k)=>{t+=dt/.2;const m=solo[k];if(m)m.scale.setScalar(.3+.7*Math.min(1,t));if(t>=1){pops.delete(k);done=true}else pops.set(k,t)});if(done&&!pops.size)rebuild()}
   for(let i=falls.length-1;i>=0;i--){const f=falls[i];f.t+=dt;busy=true;if(f.t<0)continue;
     if(f.smoke){const k=Math.min(1,f.t/2.2);f.m.position.y+=dt*.7;f.m.scale.setScalar(.5+k*1.1);f.m.material.opacity=1-k;if(k>=1){world.remove(f.m);f.m.material.dispose();falls.splice(i,1)}}
+    else if(f.pull){const k=Math.min(1,f.t/2);
+      if(k<.25){const w=Math.sin(f.t*40)*.06;f.m.position.set(f.x0+w,f.y0+k*.8,f.z0);f.m.rotation.z=w*1.5}   /* wiggle loose */
+      else{const q=(k-.25)/.75;f.m.position.set(f.x0,f.y0+.2+q*q*4.5,f.z0);f.m.rotation.y=q*7;f.m.scale.setScalar(Math.max(.05,1-q*.85));f.m.material.opacity=1-Math.max(0,(q-.6)/.4)}
+      if(k>=1){world.remove(f.m);f.m.material.dispose();falls.splice(i,1)}}
     else if(f.burn){const k=Math.min(1,f.t/.9);f.m.scale.setScalar(1-k*.95);f.m.position.y+=dt*.6;if(k>=1){world.remove(f.m);freeObj(f.m);falls.splice(i,1)}}
     else{f.vy-=22*dt;f.m.position.y+=f.vy*dt;f.m.rotation.x+=f.w*dt;f.m.rotation.z+=f.w*dt*.7;if(f.m.position.y<-6||f.t>2.2){world.remove(f.m);freeObj(f.m);falls.splice(i,1)}}}
   return busy}
@@ -1438,6 +1471,8 @@ var lookUp=false;   /* ✨ Look up: the island sits lower on screen so the sky (
 function camStep(dt,busy){
   if(lookUp&&(fp||Math.abs(pitch-.26)>.005||Math.abs(yaw-lookYaw)>.005))lookUp=false;{const W=innerWidth,H=innerHeight;if(lookUp){if(!camera.view||camera.view.offsetY!==-.22*H)camera.setViewOffset(W,H,0,-.22*H,W,H)}else if(camera.view&&camera.view.enabled)camera.clearViewOffset()}
   /* camera */
+  if(yawT!=null){const d=yawT-yaw;if(Math.abs(d)<.01){yaw=yawT;yawT=null}else{yaw+=d*Math.min(1,dt*7);busy=true}}
+  if(fyawT!=null){const d=fyawT-fyaw;if(Math.abs(d)<.01){fyaw=fyawT;fyawT=null}else{fyaw+=d*Math.min(1,dt*7);busy=true}}
   if(fp){camera.fov=70;const ey=S.ui.by+1.45;camera.position.set(S.ui.bx,ey,S.ui.bz);const cp=Math.cos(fpitch);camera.lookAt(S.ui.bx+Math.sin(fyaw)*cp,ey+Math.sin(fpitch),S.ui.bz+Math.cos(fyaw)*cp)}
   else{camera.fov=FOV;if(tgt.distanceToSquared(goalT)>1e-4){tgt.lerp(goalT,Math.min(1,dt*4));busy=true}const cp=Math.cos(pitch);camera.position.set(tgt.x+Math.sin(yaw)*cp*dist,tgt.y+Math.sin(pitch)*dist,tgt.z+Math.cos(yaw)*cp*dist);camera.lookAt(tgt)}
   if(shake>0){camera.position.x+=(Math.random()-.5)*shake;camera.position.y+=(Math.random()-.5)*shake;shake=shake<.02?0:shake*.9;busy=true}

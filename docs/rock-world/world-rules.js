@@ -245,7 +245,8 @@
     if (plansOf(s).owned.indexOf(id) < 0) return { ok: false, why: 'notOwned' };
     var cells = planCells(id), ok = cells.every(function (q) { var g = onPlot(s, x0 + q[0], z0 + q[2]); return g && g !== 'locked'; });
     if (!ok) return { ok: false, why: 'noFit' };
-    s.plans.active = { id: id, x0: x0, z0: z0 }; (s.plans.spots || (s.plans.spots = {}))[id] = { x0: x0, z0: z0 }; return { ok: true };
+    var again = s.plans.done.indexOf(id) >= 0;
+    s.plans.active = { id: id, x0: x0, z0: z0 }; if (again) s.plans.active.round = ((s.plans.rounds || {})[id] || 1) + 1; (s.plans.spots || (s.plans.spots = {}))[id] = { x0: x0, z0: z0 }; return { ok: true };
   }
   function clearPlan(s) { plansOf(s).active = null; return { ok: true }; }
   /* how far the active plan has got: a cell is filled by any good block (or the door, for the door's cells) */
@@ -847,7 +848,15 @@
     var home = STEP_OK.home(h);
     if (s.miles.home && !home && !s.homeBroken) { s.homeBroken = true; ev.push({ kind: 'broken' }); }
     if (s.homeBroken && home) { s.homeBroken = false; s.mended.push({ day: s.day, what: 'home' }); ev.push({ kind: 'mended' }); }
-    var ps = planStatus(s); if (ps && ps.done && plansOf(s).done.indexOf(ps.id) < 0) { s.plans.done.push(ps.id); s.stickers.push({ day: s.day, id: 'plan-' + ps.id }); ev.push({ kind: 'planDone', id: ps.id }); giveTray(s, 'C', 1); ev.push({ kind: 'chest' }); }   // a finished plan: a treasure chest
+    /* 9 Dec 2026 (Joel: "after finishing a plan, can they do a second round? Make it clear"): every round of a plan counts. A plan put
+       down again (Build it again) carries its round number; finishing it gives the sticker and chest again. An active plan finished
+       before this change (no round number) is not counted twice. */
+    var ps = planStatus(s), pa = plansOf(s).active;
+    if (ps && ps.done && !pa.fin && (pa.round || plansOf(s).done.indexOf(ps.id) < 0)) {
+      pa.fin = 1; var rd = s.plans.rounds || (s.plans.rounds = {}); rd[ps.id] = Math.max((rd[ps.id] || 0) + 1, pa.round || 1);
+      if (s.plans.done.indexOf(ps.id) < 0) s.plans.done.push(ps.id);
+      s.stickers.push({ day: s.day, id: 'plan-' + ps.id }); ev.push({ kind: 'planDone', id: ps.id, round: rd[ps.id] }); giveTray(s, 'C', 1); ev.push({ kind: 'chest' });
+    }   // a finished plan: a treasure chest
     return ev;
   }
   function nextStep(s) { var h = house(s); for (var i = 0; i < CONFIG.steps.length; i++) if (!STEP_OK[CONFIG.steps[i]](h)) return { id: CONFIG.steps[i], house: h }; return { id: null, house: h }; }
