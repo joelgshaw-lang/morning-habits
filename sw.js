@@ -1,6 +1,6 @@
 // Offline support: serve from cache first, refresh the cache in the background.
 // Bump VERSION when you deploy a change so old files are cleared.
-const VERSION = 'v93';   // (9 Dec 2026) Rock World: turn + Find me buttons, second round of a plan, weak block pulled out
+const VERSION = 'v94';   // (9 Dec 2026) Rock World: 👷 Put one for me, the 'what they mean' key, gentle/normal/strong sand and rock per child
 const CACHE = `morning-${VERSION}`;
 // The app itself. An update only installs if every one of these downloads, so keep this list short.
 const ASSETS = [

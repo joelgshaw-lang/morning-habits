@@ -4,6 +4,13 @@ import { voiceSettings, saveVoiceSettings, englishVoices, utterance, onVoicesRea
 import { fruitPortalHTML } from './fruit.js';
 import { saveBackupFile, readBackupFile, restoreBackup, lastBackup, saveOnline, lastOnline, onlineWaiting, startFresh, listOnline, getOnline } from './backup.js';
 
+/* 9 Dec 2026 (Joel: "slider for how strong per child"): how fast wood, hay and stubble bring the sand in, and gold, silver and gems grow the rock */
+const PULL_TEXT = {
+  gentle: { name: 'gentle 🐢', note: 'Sand comes in slowly and the rock grows slowly (half speed). Tap Change for normal.' },
+  normal: { name: 'normal', note: 'The usual speed. Tap Change for strong.' },
+  strong: { name: 'strong 🐇', note: 'Wood, hay and stubble bring the sand in twice as fast, and gold, silver and gems grow the rock twice as fast. Tap Change for gentle.' },
+};
+
 // The Grown-ups portal (grown-up PIN). Opens on a big card for each child. Tap a child to see just their things:
 // jobs to check, coins, fruit and Open farm. Setup that rarely changes (job lists, voice, app update) sits behind ⚙️ Settings.
 
@@ -317,6 +324,13 @@ export function createPortal(ctx) {
       ${(state.settings.kids || []).map((k) => { const off = (state.settings.noGames || []).includes(k.id);
         return `<div class="job-row-edit"><span class="ji">${k.avatar || '🐔'}</span><b>${esc(k.name)}: farm and building<small> ${off ? 'Hidden. Kept safe, and the building still gets every piece.' : 'Showing on their page.'}</small></b>
         <button class="farm-btn small" data-games="${k.id}">${off ? 'Show again' : 'Hide'}</button></div>`; }).join('')}
+      ${(state.settings.kids || []).map((k) => { const p = (state.settings.rockPull || {})[k.id] || 'normal', P = PULL_TEXT[p];
+        return `<div class="job-row-edit"><span class="ji">🏖️</span><b>${esc(k.name)}: rock and sand, ${P.name}<small> ${P.note}</small></b>
+        <button class="farm-btn small" data-rock-pull="${k.id}">Change</button></div>`; }).join('')}
+      <div class="job-row-edit"><span class="ji">💡</span><b>Rock World key: ${state.settings.rockMeaning === false ? 'off' : 'on'}<small> ${state.settings.rockMeaning === false
+        ? 'Hidden. Children do not see what the blocks mean.'
+        : 'Children see "Gold, silver and gems = staying connected to Jesus. Wood, hay and stubble = disconnecting." They can fold it away.'}</small></b>
+        <button class="farm-btn small" data-rock-meaning="1">${state.settings.rockMeaning === false ? 'Turn on' : 'Turn off'}</button></div>
       <div class="job-row-edit"><span class="ji">🔄</span><b>App version ${esc(ctx.version() || '?')}<small> Gets the newest version from the internet. Jobs, coins and farms are kept.</small></b>
         <button class="farm-btn small" data-update-now="1">Update now</button></div>
       <div class="job-row-edit"><span class="ji">🔨</span><b>Farm set-up<small> Each child gets one free set-up of their farm (move anything, as often as they like). Give everyone another one here.</small></b>
@@ -455,6 +469,16 @@ export function createPortal(ctx) {
       if (list.includes(id)) list.splice(list.indexOf(id), 1); else list.push(id);
       saveSettings(); draw(); ctx.render();
       return ctx.toast(list.includes(id) ? `🙈 ${esc(k.name)}'s farm and building are hidden (kept safe).` : `🐔 ${esc(k.name)}'s farm and building are back.`);
+    }
+    if (ds.rockPull) {   // 9 Dec 2026: gentle → normal → strong → gentle
+      const m = (state.settings.rockPull ||= {}), id = ds.rockPull, order = ['gentle', 'normal', 'strong'];
+      m[id] = order[(order.indexOf(m[id] || 'normal') + 1) % 3];
+      saveSettings(); draw();
+      return ctx.toast(`🏖️ ${esc(ctx.kid(id).name)}: ${PULL_TEXT[m[id]].name}.`);
+    }
+    if (ds.rockMeaning) {
+      state.settings.rockMeaning = state.settings.rockMeaning === false; saveSettings(); draw();
+      return ctx.toast(state.settings.rockMeaning ? '💡 The key shows in Rock World.' : '💡 The key is hidden.');
     }
     if (ds.changePin) {
       const len = GROWN_PIN.length;

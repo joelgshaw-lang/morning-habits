@@ -79,6 +79,7 @@
       brace: 'A silver brace is holding the wall up here. Choose gold, silver or a gem and tap it to fill it again.',
       noTool: 'Choose a piece at the bottom first.'
     },
+    auto: { none: '👷 Nothing I can put in the plan just now. Get more gold, silver or gems, or build the blocks underneath first.' },   // 9 Dec 2026: Put one for me
     outOfPieces: { 6: "That's all your pieces for today. You can still walk and look around.", 8: "That's today's pieces. You can still walk about, go inside and look around.", 12: "That's today's pieces. Walk about, go inside, have a look." },
     closer: 'Closer now. Tap again to build.',
     scene: { sky: '☁️ Your rock floats in the sky.', sea: '🌊 Your rock stands in the sea. Wise builders build on the rock!' },

@@ -24,6 +24,9 @@ button:disabled{opacity:.4}
 #hud>*{pointer-events:auto}
 .chip{background:rgba(38,27,77,.92);border:2px solid var(--line);border-radius:999px;padding:6px 12px;font-size:14px;white-space:nowrap}
 .chip.hay{border-color:var(--hay);color:#ffe2a0}
+#meanBox{flex:1 1 100%;background:rgba(38,27,77,.95);border:2px solid var(--gold);border-radius:14px;padding:6px 12px;font-size:14px;line-height:1.3}
+#meanBox p{margin:2px 0}#meanBox .good{color:#ffe27a}#meanBox .bad{color:#ffb08a}#meanBox .ref{font-size:12px;opacity:.8}
+.chip.mean[aria-pressed="true"]{border-color:var(--gold)}
 #goal{flex:1 1 280px;min-width:0;background:rgba(38,27,77,.94);border:2px solid var(--gold);border-radius:14px;padding:8px 12px;font-size:15px}
 #goal b{color:var(--gold)}
 #goal small{display:block;color:var(--mut);font-weight:600;font-size:13px;margin-top:2px}
@@ -146,7 +149,13 @@ button:disabled{opacity:.4}
   <button class="chip hay" id="hayChip" hidden aria-label="Show me the hay"></button>
   <button class="chip focus" id="focusChip" aria-label="My focus"></button>
   <span class="chip time" id="buildClock" hidden aria-label="Building time left today"></span>
+  <button class="chip mean" id="meanChip" hidden aria-label="What the blocks mean">💡 What they mean</button>
   <div id="goal"></div>
+  <div id="meanBox" hidden>   <!-- 9 Dec 2026 (Joel: "toggle on/off: gold and precious stones = connected to Jesus; wood, hay and stubble = disconnecting") -->
+    <p><b class="good">✨ Gold, silver and gems</b> = staying connected to Jesus. They last for ever.</p>
+    <p><b class="bad">🔥 Wood, hay and stubble</b> = disconnecting from Jesus. They burn up in the fire.</p>
+    <p class="ref">"I am the vine; you are the branches." John 15:5 · 1 Corinthians 3:12-13</p>
+  </div>
 </div>
 
 <div id="side">   <!-- heart round 3: the buttons that come and go are at the bottom, so nothing moves under a finger -->
@@ -159,6 +168,7 @@ button:disabled{opacity:.4}
   <button id="zin" aria-label="Zoom in"><span class="big">＋</span></button>
   <button id="zout" aria-label="Zoom out"><span class="big">－</span></button>
   <button id="fireBtn" class="fire" hidden><span class="big">🔥</span>Fire night</button>
+  <button id="autoBtn" hidden aria-label="Put the next block of the plan for me"><span class="big">👷</span>Put one for me</button>
   <button id="outlineBtn" hidden aria-label="Show or hide the plan outline"><span class="big">👁️</span><span id="outlineN">Hide plan</span></button>
   <button id="lampBtn" hidden><span class="big">🔦</span><span id="lampN">Check</span></button>
   <button id="backBtn" hidden><span class="big">↩️</span><span id="backN">Put back</span></button>
@@ -273,8 +283,8 @@ button:disabled{opacity:.4}
 </div></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="world-rules.js?v=32"></script>
-<script src="world-content.js?v=32"></script>
+<script src="world-rules.js?v=33"></script>
+<script src="world-content.js?v=33"></script>
 <script type="module">
 'use strict';
 /* Rock World, the page (slice 2). The rules live in world-rules.js, the words in world-content.js.
@@ -969,7 +979,7 @@ function draw(){const sm=R.summary(S),h=R.house(S);
   const bc=burnChip(),parts=[];if(bc)parts.push(bc+(sm.danger&&AGE>6?w('chip.danger',{n:sm.danger}):'')+(sm.leaning&&AGE>6?w('chip.leaning',{n:sm.leaning}):''));if(sm.onSand&&(AGE>6||sm.stormDue))parts.push(w('chip.sand',{n:sm.onSand}));   /* age 6 is told too when a storm is coming (round 4) */if(sm.fallen&&AGE>6)parts.push(w('chip.fallen',{n:sm.fallen}));
   {const co=R.cutsOpen(S);let seen=S.ui.cutsSeen;if(!Array.isArray(seen))seen=S.ui.cutsSeen=co.slice(0,typeof seen==='number'?seen:1);const nw=co.filter(c=>!seen.includes(c));
     if(!TOUCH&&!demo&&nw.length){S.ui.cutsSeen=co.slice();setTimeout(()=>{say(sayAll+' '+nw.map(c=>w('cuts.unlocked',{name:w('cuts.name.'+c)})).join(' '),true);hearts(5)},2600)}}   /* motivation round 7: the right cut, after the moment that earned it */
-  $('focusChip').hidden=TOUCH;$('focusChip').textContent=S.focus?w('focus.chip',{name:focusName(),n:S.focus.n&&S.focus.n%7===0&&S.today.nailed?7:S.focus.n%7}):w('focus.pick');drawFeatures();
+  drawMean();$('focusChip').hidden=TOUCH;$('focusChip').textContent=S.focus?w('focus.chip',{name:focusName(),n:S.focus.n&&S.focus.n%7===0&&S.today.nailed?7:S.focus.n%7}):w('focus.pick');drawFeatures();
   $('hayChip').hidden=!parts.length;$('hayChip').textContent=parts.join(' · ');drawHeart();
   const ns=R.nextStep(S);let g;
   if(S.homeBroken)g='<b>Mend it:</b> '+w('goal.broken');
@@ -998,7 +1008,7 @@ function draw(){const sm=R.summary(S),h=R.house(S);
   $('fireBtn').hidden=TOUCH||!R.fireReady(S);
   $('insideBtn').hidden=TOUCH;$('makeBtn').hidden=TOUCH||buildOver;$('plansBtn').hidden=TOUCH||buildOver;
   $('insideBtn').innerHTML=fp?'<span class="big">🦅</span>From above':'<span class="big">👀</span>My eyes';$('zin').hidden=fp;$('zout').hidden=fp;
-  {const ps=R.planStatus(S);$('outlineBtn').hidden=TOUCH||!ps||ps.done;$('outlineBtn').setAttribute('aria-pressed',planShown()?'false':'true');$('outlineN').textContent=planShown()?'Hide plan':'Show plan'}
+  {const ps=R.planStatus(S);$('autoBtn').hidden=!ps||ps.done;$('outlineBtn').hidden=TOUCH||!ps||ps.done;$('outlineBtn').setAttribute('aria-pressed',planShown()?'false':'true');$('outlineN').textContent=planShown()?'Hide plan':'Show plan'}
   $('lampBtn').hidden=TOUCH||!(sm.hay||sm.leaning);$('lampN').textContent=sm.nightsToFire===0||sm.nightsToFire===1?'Check!':'Check';
   const left=sm.putBackLeft;$('backBtn').hidden=TOUCH||buildOver||!left;$('backN').textContent='Put back '+Math.min(10,left);
   $('voiceBtn').innerHTML='<span class="big">'+(VOICE?'🔊':'🔈')+'</span>Voice '+(VOICE?'on':'off');
@@ -1043,6 +1053,13 @@ function tryPlace(kind,x,y,z){
   if(TOUCH&&!R.todayLeft(S)){extra=w('touch.used');tool='walk'}
   after(r.events,extra);return true}
 const onHay=c=>{const b=c[1]>0&&S.b[K(c[0],c[1]-1,c[2])];return !!(b&&b.t==='H')};   /* a plan never builds on hay by itself (round 3) */
+/* 9 Dec 2026 (Joel: "kids tap where a piece goes ... keep an automatic option"): 👷 Put one for me lays the piece in your hand
+   (or the first gold, silver or gem you have) in the next blue square of the plan: lowest first, then nearest. He walks there. */
+function autoSpot(){const st=R.planStatus(S);if(!st||st.done)return null;const kinds=[tool,...'GSMX'].filter((k,i,a)=>'GSMX'.includes(k)&&a.indexOf(k)===i&&(TOUCH?R.todayLeftKind(S,k)>0:R.count(S,k)>0));
+  for(const kind of kinds){let best=null,bd=1e9;st.missing.forEach(m=>{if(m.door)return;const c=U(m.key);if(onHay(c)||!R.canPlace(S,kind,c[0],c[1],c[2]).ok)return;
+    const d=c[1]*100+Math.hypot(c[0]+.5-S.ui.bx,c[2]+.5-S.ui.bz);if(d<bd){bd=d;best=c}});if(best)return{kind,c:best}}return null}
+$('autoBtn').onclick=()=>{if(busyModal())return;const a=autoSpot();if(!a){say(w('auto.none'));return}const c=a.c;tool=a.kind;
+  if(inReach(c[0],c[1],c[2])||fp)tryPlace(a.kind,c[0],c[1],c[2]);else{pending={kind:a.kind,x:c[0],y:c[1],z:c[2]};walkTo(c[0],Math.max(0,c[1]-1),c[2])}draw()};
 /* the empty door gap of the plan whose area holds this cell (or null) */
 function planDoorFor(c){const st=R.planStatus(S);if(!st||st.done)return null;const a=S.plans.active,cs=R.planCells(a.id);let mx=0,mz=0,my=0;cs.forEach(q=>{mx=Math.max(mx,q[0]);mz=Math.max(mz,q[2]);my=Math.max(my,q[1])});
   if(c[0]<a.x0-1||c[0]>a.x0+mx+1||c[2]<a.z0-1||c[2]>a.z0+mz+1)return null;
@@ -1669,7 +1686,11 @@ function focusOpen(){const l=$('focusList');l.innerHTML='';const f=S.focus;$('fo
 function focusNail(){$('focusSheet').hidden=true;ask(w('focus.nailTitle'),w('focus.nailAsk',{name:focusName().toLowerCase(),desc:w('focus.desc.'+S.focus.id)}),w('focus.nailYes'),w('hay.no'),()=>{const r=R.nailDay(S);if(!r.ok){say(w('focus.already'));return}
   const wk=r.events.find(e=>e.kind==='weekFeature');hearts(6);queueAct({pose:'cheer',say:wk?'🎉 7 nailed days!':'✨ Nailed it!',dur:1.8});after(r.events,null,true);drawFeatures();
   say(w('focus.nailed',{name:focusName().toLowerCase()})+(wk?' '+w('focus.week',{name:focusName().toLowerCase(),feature:w('focus.feature.'+wk.id)}):''),true);if(wk)featureLook()})}
-$('focusChip').onclick=focusOpen;$('focusClose').onclick=()=>{$('focusSheet').hidden=true};
+$('focusChip').onclick=focusOpen;
+/* the meaning key: grown-ups switch it off in the app (mean=0); the child opens and folds it with the chip */
+const MEAN=QS.get('mean')!=='0';
+function drawMean(){const on=MEAN&&!TOUCH&&S&&S.ui;$('meanChip').hidden=!on;const open=!!(on&&S.ui.meanOpen!==false);$('meanBox').hidden=!open;$('meanChip').setAttribute('aria-pressed',open?'true':'false');$('meanChip').textContent=open?'💡 Hide what they mean':'💡 What they mean'}
+$('meanChip').onclick=()=>{S.ui.meanOpen=S.ui.meanOpen===false;if(S.ui.meanOpen)speak($('meanBox').textContent);drawMean();save()};$('focusClose').onclick=()=>{$('focusSheet').hidden=true};
 /* the big features: built from blocks, outside the plot, one spot each (up to 4 show) */
 const featGrp=new THREE.Group();world.add(featGrp);let featKey='';
 const FSPOT=[[-12,7],[-12,21],[7,-12],[21,-12]];   /* each on its own little floating island beside the rock */
@@ -1740,7 +1761,7 @@ function bigHouse(){clearActs();S=R.fresh(AGE,S.weekday);const o=MID-7;S.ui={bx:
   S.tray.S=8;S.tray.G=4;S.tray.M=S.tray.M.slice(0,8);S.rockPts=0;R.checkMiles(S);tool='G';groundHalf=-1;drawMiddle();after([]);focusOn(new THREE.Vector3(S.ui.bx,0,S.ui.bz));say('A big house of '+Object.keys(S.b).length+' blocks, for the speed test. Turn it, zoom it, go inside.')}
 
 /* ---------- start ---------- */
-function start(){clearActs();S=load()||freshState();mend(S);if(!S.ui)S.ui={bx:MID+.5,by:0,bz:P-3.5,seen:false};lvl=S.ui.lvl!=null?S.ui.lvl:Math.round(S.ui.by||0);S.ui.by=lvl;
+function start(){clearActs();S=load()||freshState();mend(S);R.setPull(S,QS.get('pull')||'normal');   /* 9 Dec 2026: gentle, normal or strong (grown-ups pick it per child in the app) */if(!S.ui)S.ui={bx:MID+.5,by:0,bz:P-3.5,seen:false};lvl=S.ui.lvl!=null?S.ui.lvl:Math.round(S.ui.by||0);S.ui.by=lvl;
   if(LIVE){S.ui.endless=false;S.ui.chaffRain=false;S.ui.qbarOff=true}   /* the children's game: no endless pieces, no test hard moments, no test buttons */
   else{if(!S.ui.endless2){S.ui.endless=true;S.ui.endless2=1}if(!S.ui.chaffRain2){S.ui.chaffRain=true;S.ui.chaffRain2=1}}chaffNext=performance.now()+8000;topUp();
   const live=LIVE?liveCatchUp():null;   /* 27 Nov 2026 (Joel: "give me unlimited number of jewels"): endless pieces start on for testing */

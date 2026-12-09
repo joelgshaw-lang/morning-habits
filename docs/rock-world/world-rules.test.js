@@ -697,4 +697,12 @@ test('180 days, every age, typical and rough: no stuck children, no lost blocks'
   });
 });
 
+test('9 Dec 2026: gentle, normal or strong sand and rock per child', function () {
+  var s = R.fresh(8, 1), h0 = R.rockHalf ? R.rockHalf(s) : null;
+  s.rockPts = 300; R.setPull(s, 'strong'); assert.equal(s.rockPts, 150, 'points scaled so the rock keeps its size'); assert.equal(R.CONFIG.rock.per, 60);
+  R.setPull(s, 'gentle'); assert.equal(s.rockPts, 600); assert.equal(R.CONFIG.rock.per, 240);
+  R.setPull(s, 'normal'); assert.equal(s.rockPts, 300); assert.equal(R.CONFIG.rock.per, 120);
+  R.setPull(s, 'nonsense'); assert.equal(R.CONFIG.rock.per, 120, 'anything else is normal');
+});
+
 console.log(passed + ' tests passed' + (process.exitCode ? ', SOME FAILED' : ''));

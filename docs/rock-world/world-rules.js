@@ -104,6 +104,16 @@
     var waiting = s.owedJ && Object.keys(s.owedJ).length ? 1 : 0; if (!waiting) for (var k in s.b) if (s.b[k].t === 'H' && !s.b[k].so) { waiting = 1; break; }   // heart round 3: a burned piece with no sorry to Jesus still keeps the sand (the fire never does what sorry does)   // sand stays while wood, hay or stubble waits (round 3); saying sorry stops it (28 Nov 2026)
     return Math.max(rk.min, Math.min(rk.max, rk.start + ring) - waiting);
   }
+  /* 9 Dec 2026 (Joel: "building with wood, hay and stubble loses ground; other materials grow the rock. Slider for how strong per
+     child"): a grown-up picks gentle, normal or strong for each child. Strong means fewer points to a ring of rock, so both the sand
+     (wood, hay, stubble) and the growing rock (gold, silver, gems) come twice as fast; gentle is half as fast. The points are scaled
+     when the setting changes, so the rock stays the size it is. */
+  var PULL = { gentle: 240, normal: 120, strong: 60 };
+  function setPull(s, name) {
+    var per = PULL[name] || PULL.normal, old = s.rockPer || PULL.normal;
+    if (old !== per) s.rockPts = Math.round((s.rockPts || 0) * per / old);
+    s.rockPer = per; CONFIG.rock.per = per; return per;
+  }
   /* a good block taken back out (pick-up, swap) takes its point, but never drops the rock below the ring it is in (round 4) */
   function giveBack(s) { var per = CONFIG.rock.per, p = s.rockPts || 0; if (p - 1 >= Math.floor(p / per) * per) s.rockPts = p - 1; }
   function ringEvents(s, h0) { var h = rockHalf(s); return h === h0 ? [] : [{ kind: h > h0 ? 'rockGrew' : 'sandCame', half: h }]; }
@@ -876,7 +886,7 @@
 
   return { CONFIG: CONFIG, SOLID: SOLID, CUBE: CUBE, FURN: FURN, TRAY_KINDS: TRAY_KINDS, key: key, un: un, ageBand: ageBand,
     fresh: fresh, ground: ground, onPlot: onPlot, rockHalf: rockHalf, MATERIALS: MATERIALS, count: count, trayTotal: trayTotal, canPlace: canPlace, place: place, pickUp: pickUp,
-    canMake: canMake, make: make, swapIn: swapIn, planCells: planCells, planOf: planOf, canBuyPlan: canBuyPlan, buyPlan: buyPlan, usePlan: usePlan, clearPlan: clearPlan, planStatus: planStatus, planSpot: planSpot, addItem: addItem, todayLeft: todayLeft, todayLeftKind: todayLeftKind, buildLeft: buildLeft, spendBuild: spendBuild, canLift: canLift, landHay: landHay, forgive: forgive, sorry: sorry, sorryArea: sorryArea, heartList: heartList, spreadMould: spreadMould, mouldSoon: mouldSoon, rightOwed: rightOwed, setFocus: setFocus, nailDay: nailDay, focusOf: focusOf, cutsOpen: cutsOpen, planMake: planMake, canPlan: canPlan, held: held, platformState: platformState, fillPlatform: fillPlatform, fillArea: fillArea, rightArea: rightArea, propArea: propArea, forgiveArea: forgiveArea, weakState: weakState, crackLevel: crackLevel, canProp: canProp, prop: prop, fillBrace: fillBrace, areaCount: areaCount, putBack: putBack, putBackLeft: putBackLeft,
+    canMake: canMake, make: make, swapIn: swapIn, planCells: planCells, planOf: planOf, canBuyPlan: canBuyPlan, buyPlan: buyPlan, usePlan: usePlan, clearPlan: clearPlan, planStatus: planStatus, setPull: setPull, planSpot: planSpot, addItem: addItem, todayLeft: todayLeft, todayLeftKind: todayLeftKind, buildLeft: buildLeft, spendBuild: spendBuild, canLift: canLift, landHay: landHay, forgive: forgive, sorry: sorry, sorryArea: sorryArea, heartList: heartList, spreadMould: spreadMould, mouldSoon: mouldSoon, rightOwed: rightOwed, setFocus: setFocus, nailDay: nailDay, focusOf: focusOf, cutsOpen: cutsOpen, planMake: planMake, canPlan: canPlan, held: held, platformState: platformState, fillPlatform: fillPlatform, fillArea: fillArea, rightArea: rightArea, propArea: propArea, forgiveArea: forgiveArea, weakState: weakState, crackLevel: crackLevel, canProp: canProp, prop: prop, fillBrace: fillBrace, areaCount: areaCount, putBack: putBack, putBackLeft: putBackLeft,
     stands: stands, fallSets: fallSets, isFireNight: isFireNight, nightsToFire: nightsToFire, stormDue: stormDue, fireReady: fireReady,
     fire: fire, storm: storm, night: night, endDay: endDay, startDay: startDay, nextDay: nextDay,
     isWall: isWall, house: house, checkMiles: checkMiles, nextStep: nextStep, level: level, summary: summary };
