@@ -248,7 +248,9 @@ function openRockNow(id, opt = {}) {
   el.className = 'rock-frame';
   const q = new URLSearchParams({ live: '1', kid: id, name: k.name, age: String(k.age || 8) });
   { const pull = (state.settings.rockPull || {})[id]; if (pull && pull !== 'normal') q.set('pull', pull); }   // (9 Dec 2026) gentle or strong sand and rock
-  if (state.settings.rockMeaning === false) q.set('mean', '0');   // (9 Dec 2026) the grown-ups switched the "what they mean" key off
+  if (state.settings.rockMeaning === false) q.set('mean', '0');
+  // (9 Dec 2026) the builder in Rock World is dressed as the child's own farmer from the Town Square
+  try { const me = farm.farmOf(id)?.me; if (me) q.set('me', JSON.stringify({ skin: me.skin, hair: me.hair, hairColor: me.hairColor, outfit: me.outfit, hat: me.hat })); } catch (_) { /* no farmer yet */ }   // (9 Dec 2026) the grown-ups switched the "what they mean" key off
   if (opt.touch) q.set('touch', '1');   // (26 Nov 2026, round 1) the 1-minute morning touch
   if (opt.late) q.set('late', '1');   // (26 Nov 2026, round 2) "Your morning pieces" after school
   // (26 Nov 2026, round 2) the heart goal first: today's fruit and its small "I will" from the plan (grow.js)
