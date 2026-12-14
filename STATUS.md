@@ -1,8 +1,8 @@
 # Morning Habits app: status
 
-Updated 15 Dec 2026 (app v96, **ready, NOT live yet**: waiting for Joel's OK to push): Rock World pick-up. Before that, v95 (below).
+Updated 15 Dec 2026 (app v96 LIVE; Joel to check on the iPad): Rock World pick-up. Before that, v95 (below).
 
-### ✋ Rock World: pick up blocks (15 Dec 2026, v96, not live yet)
+### ✋ Rock World: pick up blocks (15 Dec 2026, v96, LIVE)
 Joel: "they have no pick up ... they can't pick up the blocks that are wood, hay and chaff, or the ones underneath them until they've replaced them."
 - **Why they had none:** ✋ Pick up was already in the tray in ordinary building time, but it was switched off in the 1-minute morning building, which is where the kids mostly build since v92. Press-and-hold on a block was off there too.
 - **Now:** ✋ Pick up shows in the morning minute too (press-and-hold works as well). A block picked up in the minute goes back into today's pieces ("Today: N left" goes up), so it can be laid again straight away. The tray stays on even when today's pieces are used up, so Walk and Pick up still work. Message: "✋ The gold is back in your tray."
