@@ -74,6 +74,28 @@ test('picking up never leaves a block hanging in the air', function () {
   assert(R.pickUp(t, '4,1,5').ok, 'the end of a ledge can come off'); assert(R.pickUp(t, '3,1,5').ok);
   var u = kid(); put(u, 'S', 6, 0, 6); put(u, 'T', 6, 1, 6); assert.equal(R.pickUp(u, '6,0,6').why, 'holding', 'furniture sits on it');
 });
+test('15 Dec 2026: a block under wood, hay, stubble or chaff stays until the weak block is put right', function () {
+  ['wood', 'hay', 'stubble', 'chaff'].forEach(function (m) {
+    var s = kid(); put(s, 'S', 5, 0, 5); put(s, 'G', 5, 1, 5); put(s, 'H', 5, 2, 5); s.b['5,2,5'].m = m;
+    assert.equal(R.pickUp(s, '5,2,5').why, 'hay', m + ' itself cannot be picked up');
+    assert.equal(R.pickUp(s, '5,1,5').why, 'underWeak', 'the block right under the ' + m);
+    assert.equal(R.pickUp(s, '5,0,5').why, 'underWeak', 'the block at the bottom of the stack');
+    assert(s.b['5,0,5'] && s.b['5,1,5'], 'nothing moved');
+  });
+  var t = kid(); put(t, 'S', 2, 0, 5); put(t, 'S', 2, 1, 5); put(t, 'H', 3, 1, 5);
+  assert.equal(R.pickUp(t, '2,1,5').why, 'underWeak', 'a weak block hanging off its side');
+  var u = kid(); put(u, 'S', 7, 0, 7); put(u, 'H', 7, 1, 7); u.b['7,1,7'] = { t: 'G', d: u.day };
+  assert(R.pickUp(u, '7,1,7').ok, 'once put right (a good block in its place) it comes off'); assert(R.pickUp(u, '7,0,7').ok, 'and so does the one under it');
+  var v = kid(); put(v, 'S', 9, 0, 9); put(v, 'S', 12, 0, 12); put(v, 'H', 14, 0, 14); assert(R.pickUp(v, '9,0,9').ok, 'a block away from weak blocks is free'); assert.equal(R.pickUp(v, '12,0,12').ok, true);
+});
+test('15 Dec 2026: picking up in the morning minute puts the piece back in today\'s hand', function () {
+  var s = kid(); R.addItem(s, { kind: 'gold' }); var n = R.todayLeft(s);
+  R.place(s, 'G', 5, 0, 5, { minute: true }); assert.equal(R.todayLeft(s), n - 1);
+  assert(R.pickUp(s, '5,0,5', { minute: true }).ok); assert.equal(R.todayLeft(s), n, 'the gold can be laid again');
+  put(s, 'S', 8, 0, 8); assert(R.pickUp(s, '8,0,8', { minute: true }).ok); assert.equal(R.todayLeftKind(s, 'S'), 1, 'an older block picked up in the minute can be laid again in it');
+  assert.equal(R.todayLeft(s), n + 1);
+  R.place(s, 'S', 9, 0, 9, { minute: true }); assert.equal(R.todayLeftKind(s, 'S'), 0, 'and only once');
+});
 test('the morning minute counts only today\'s pieces', function () {
   var s = kid(); s.tray.S = 10; assert.equal(R.todayLeft(s), 0, 'leftovers from other days do not count');
   R.addItem(s, { kind: 'gold' }); assert.equal(R.todayLeft(s), 4);

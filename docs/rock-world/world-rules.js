@@ -187,7 +187,17 @@
     if (ground(s, x, z) === 'sand' && !s.toldSand) { s.toldSand = s.day; events.push({ kind: 'sandLesson' }); }
     return { ok: true, key: k, events: events.concat(grow, checkMiles(s)) };
   }
-  function pickUp(s, k) {
+  /* 15 Dec 2026 (Joel: "they can't pick up the blocks that are wood, hay and chaff, or the ones underneath them until they've
+     replaced them"): a block holding up a weak block stays put. That is any weak block in the stack straight above it, or one
+     that would be left without a post if it came out. Once the weak block is put right (a good block fills its platform), it can go. */
+  function underWeak(s, k) {
+    var p = un(k), b = s.b[k], y = p[1] + (b && b.t === 'D' ? 2 : 1);
+    for (; y < CONFIG.maxY; y++) { var o = s.b[key(p[0], y, p[2])]; if (!o) break; if (o.t === 'H') return true; }
+    var gone = {}; gone[k] = 1; if (b && b.t === 'D') gone[key(p[0], p[1] + 1, p[2])] = 1;
+    var before = stands(s, function () { return true; }), after = stands(s, function (q) { return !gone[q]; });
+    return Object.keys(s.b).some(function (q) { return s.b[q].t === 'H' && !gone[q] && before[q] != null && after[q] == null; });
+  }
+  function pickUp(s, k, opt) {
     var b = s.b[k]; if (!b) return { ok: false, why: 'empty', events: [] };
     var p = un(k);
     if (b.t === 'd') { k = key(p[0], p[1] - 1, p[2]); b = s.b[k]; p = un(k); }
@@ -195,12 +205,14 @@
     if (b.t === 'H') return { ok: false, why: 'hay', events: [] };
     if (b.t === 'P') return { ok: false, why: 'pearl', events: [] };
     if (b.t === 'Q') return { ok: false, why: 'brace', events: [] };
+    if (underWeak(s, k)) return { ok: false, why: 'underWeak', events: [] };
     if (!canLift(s, k)) return { ok: false, why: 'holding', events: [] };
     var lean = fallSets(s).fire; if (lean[k]) return { ok: false, why: 'leaning', events: [] };
     giveTray(s, b.t, 1, b.f);
     removeAt(s, k);
     if (GOODPTS[b.t]) giveBack(s);   // a pick-up never shrinks the rock (round 3)
-    return { ok: true, events: checkMiles(s) };
+    if (opt && opt.minute) { var mu = s.today.minUp || (s.today.minUp = {}); mu[b.t] = (mu[b.t] || 0) + 1; }   // 15 Dec 2026: picked up in the morning minute = back in today's hand
+    return { ok: true, kind: b.t, events: checkMiles(s) };
   }
   /* a door or window goes INTO a wall: the wall blocks it replaces come back to the tray (a door takes two, one above the other) */
   var SWAPPABLE = { G: 1, S: 1, M: 1, X: 1, P: 1 };   // a pearl can make way for a door or window (it goes back to the tray)
@@ -340,8 +352,8 @@
      outside the minute (the carried-over pile from Build on the Rock, yesterday's leftovers) no longer use up today's pieces. Only
      pieces laid in the minute itself (today.minK) count against today; the tray count still caps it, so today's pieces laid in the
      ordinary building are not offered twice. */
-  function todayLeftKind(s, k) { var g = (s.today.gotK || {})[k] || 0, l = (s.today.minK || {})[k] || 0; return Math.max(0, Math.min(g - l, count(s, k))); }
-  function todayLeft(s) { return Object.keys(s.today.gotK || {}).reduce(function (n, k) { return n + todayLeftKind(s, k); }, 0); }
+  function todayLeftKind(s, k) { var g = (s.today.gotK || {})[k] || 0, l = (s.today.minK || {})[k] || 0, u = (s.today.minUp || {})[k] || 0; return Math.max(0, Math.min(g - l + u, count(s, k))); }   // u: blocks picked up in the minute can be laid again in it (15 Dec 2026)
+  function todayLeft(s) { var ks = Object.keys(s.today.gotK || {}).concat(Object.keys(s.today.minUp || {})).filter(function (k, i, a) { return a.indexOf(k) === i; }); return ks.reduce(function (n, k) { return n + todayLeftKind(s, k); }, 0); }
   /* the children's building time (29 Nov 2026, Joel: "the time runs out after three minutes of building"): seconds used today, kept
      in s.today so a new day (3am) starts fresh and closing and opening the game never resets it */
   function buildLeft(s) { return Math.max(0, CONFIG.buildSecs - (s.today.buildSec || 0)); }
@@ -885,7 +897,7 @@
   }
 
   return { CONFIG: CONFIG, SOLID: SOLID, CUBE: CUBE, FURN: FURN, TRAY_KINDS: TRAY_KINDS, key: key, un: un, ageBand: ageBand,
-    fresh: fresh, ground: ground, onPlot: onPlot, rockHalf: rockHalf, MATERIALS: MATERIALS, count: count, trayTotal: trayTotal, canPlace: canPlace, place: place, pickUp: pickUp,
+    fresh: fresh, ground: ground, onPlot: onPlot, rockHalf: rockHalf, MATERIALS: MATERIALS, count: count, trayTotal: trayTotal, canPlace: canPlace, place: place, pickUp: pickUp, underWeak: underWeak,
     canMake: canMake, make: make, swapIn: swapIn, planCells: planCells, planOf: planOf, canBuyPlan: canBuyPlan, buyPlan: buyPlan, usePlan: usePlan, clearPlan: clearPlan, planStatus: planStatus, setPull: setPull, planSpot: planSpot, addItem: addItem, todayLeft: todayLeft, todayLeftKind: todayLeftKind, buildLeft: buildLeft, spendBuild: spendBuild, canLift: canLift, landHay: landHay, forgive: forgive, sorry: sorry, sorryArea: sorryArea, heartList: heartList, spreadMould: spreadMould, mouldSoon: mouldSoon, rightOwed: rightOwed, setFocus: setFocus, nailDay: nailDay, focusOf: focusOf, cutsOpen: cutsOpen, planMake: planMake, canPlan: canPlan, held: held, platformState: platformState, fillPlatform: fillPlatform, fillArea: fillArea, rightArea: rightArea, propArea: propArea, forgiveArea: forgiveArea, weakState: weakState, crackLevel: crackLevel, canProp: canProp, prop: prop, fillBrace: fillBrace, areaCount: areaCount, putBack: putBack, putBackLeft: putBackLeft,
     stands: stands, fallSets: fallSets, isFireNight: isFireNight, nightsToFire: nightsToFire, stormDue: stormDue, fireReady: fireReady,
     fire: fire, storm: storm, night: night, endDay: endDay, startDay: startDay, nextDay: nextDay,

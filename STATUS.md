@@ -1,5 +1,15 @@
 # Morning Habits app: status
 
+Updated 15 Dec 2026 (app v96, **ready, NOT live yet**: waiting for Joel's OK to push): Rock World pick-up. Before that, v95 (below).
+
+### ✋ Rock World: pick up blocks (15 Dec 2026, v96, not live yet)
+Joel: "they have no pick up ... they can't pick up the blocks that are wood, hay and chaff, or the ones underneath them until they've replaced them."
+- **Why they had none:** ✋ Pick up was already in the tray in ordinary building time, but it was switched off in the 1-minute morning building, which is where the kids mostly build since v92. Press-and-hold on a block was off there too.
+- **Now:** ✋ Pick up shows in the morning minute too (press-and-hold works as well). A block picked up in the minute goes back into today's pieces ("Today: N left" goes up), so it can be laid again straight away. The tray stays on even when today's pieces are used up, so Walk and Pick up still work. Message: "✋ The gold is back in your tray."
+- **Weak blocks:** wood, hay, stubble and chaff can't be picked up (was already so; new clearer words). **New:** a block with a weak block anywhere in the stack straight above it, or one holding up a weak block from the side, can't be picked up either: "A weak block ... is resting on that. Put the weak block right first." Once the weak block is put right (a good block fills its platform), both can be picked up. (A block beside a weak one that would lean on it in the fire was already refused: "leaning".)
+- **How:** world-rules.js `underWeak`, `pickUp(s, k, {minute})`, `s.today.minUp`, `todayLeftKind`/`todayLeft`; world.html tray, `pickUp`, `hold`, tap with Pick up on a weak block (in building time it also opens the 💛 heart list); world-content.js `why.hay`, `why.underWeak`, `pickedUp`. Files ?v=35, sw.js v96.
+- **Tested** on a Mac copy at iPad size (port 8130): morning minute lay gold → Pick up → back in tray, 19 → 20 left; silver / gold / chaff stack → chaff and both blocks under it stay with the right words; ordinary building pick-up works; selfCheck clean, no console errors; rules tests 80 pass (2 new). **Not tried:** the real iPad.
+
 Updated 9 Dec 2026 (app v95 LIVE): the Rock World builder is now a 3-D figure dressed as each child's own farmer (idea i); Joel checked it on the iPad and it is ticked in Asana. Before that (v94): Rock World batch 3 (m, j, l) is live (v94); Joel checked it on the iPad and the Asana subtasks are ticked. Before that: Rock World batch 2 (f, g, h, k) is live (v93); Joel checked it on the iPad and the Asana subtasks are ticked. Before that: the 1-minute morning building now shows after chores until noon (v92); moments go to the building straight away with a flash of the block landing (v91); Eliana's farm and building are back (v90). Kids-app ideas from Asana ("Kids app updates", 1220727990994732) are being done in batches in their own chat; batch 1 = p, q, r below.
 
 ### 🧺 Kids-app idea i (9 Dec 2026, v95 LIVE) ✅ Joel checked it on the iPad (9 Dec); Asana ticked

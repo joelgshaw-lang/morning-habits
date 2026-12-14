@@ -1,6 +1,6 @@
 // Offline support: serve from cache first, refresh the cache in the background.
 // Bump VERSION when you deploy a change so old files are cleared.
-const VERSION = 'v95';   // (9 Dec 2026) Rock World: the builder is a 3-D figure dressed as the child's own farmer
+const VERSION = 'v96';   // (15 Dec 2026) Rock World: Pick up in the morning minute; blocks under wood, hay, stubble or chaff stay put
 const CACHE = `morning-${VERSION}`;
 // The app itself. An update only installs if every one of these downloads, so keep this list short.
 const ASSETS = [

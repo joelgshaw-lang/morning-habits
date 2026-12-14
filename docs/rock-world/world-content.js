@@ -70,7 +70,8 @@
       nothingOnTop: 'Nothing can sit on top of that.',
       doorSpace: 'A door needs two spaces, one above the other.',
       floating: 'A block has to touch another block.',
-      hay: 'That is hay. Tap it to put it right.',
+      hay: 'Wood, hay, stubble and chaff can\'t be picked up. Put it right first (💛 heart list), then it can go.',
+      underWeak: 'A weak block (wood, hay, stubble or chaff) is resting on that. Put the weak block right first, then you can pick this one up.',
       noPost: { 6: 'That is too far out. Build a post up from the ground first.', 8: 'That is too far out. It needs a post under it: build up from the ground nearer to it.', 12: 'That is too far out. It needs a post under it: build up from the ground nearer to it.' },
       leaning: 'That block is leaning on hay. Put the hay right first.',
       notWall: 'Tap a wall block to put it in the wall.',
@@ -84,6 +85,7 @@
     closer: 'Closer now. Tap again to build.',
     scene: { sky: '☁️ Your rock floats in the sky.', sea: '🌊 Your rock stands in the sea. Wise builders build on the rock!' },
     madeOne: 'You made a {piece}. Tap where it goes.',
+    pickedUp: '✋ The {piece} is back in your tray.',
     plan: {
       note: 'Plans use silver and gems. Keep your gold to build with: it shines brightest in your walls. A plan\'s outline shows on your rock in blue: tap a blue square and your builder fills it in.',
       bought: 'The {name} plan is ready to build! Tap "Build this one" to see its outline.',
