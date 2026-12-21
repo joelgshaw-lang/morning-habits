@@ -156,10 +156,11 @@ export const SHOP = [
   { id: 'hive', icon: '🐝', name: 'Beehive', price: 120, stars: 10, level: 2, building: true, does: `Busy bees make a jar of honey every 3 days you feed your animals. Honey sells for ${GOODS.honey.price}!` },
   { id: 'dog', icon: '🐕', name: 'Farm dog', price: 200, stars: 20, level: 2, building: true, does: 'A loyal farm dog. The fox never comes near your farm again, even if the fence breaks.' },
   { id: 'pond', icon: '💧', name: 'Duck pond', price: 160, stars: 15, level: 2, building: true, needsDuck: true, does: 'Happy ducks lay 2 eggs a day.' },
-  { id: 'calf', icon: '🐮', name: 'Calf', price: 350, stars: 30, level: 3, does: 'Grows into a cow that gives milk, and one day has a calf of her own.' },
+  // 21 Dec 2026 (Joel): a calf can be bought from Barnyard (was Big Farm), so a cow never waits on a stage.
+  { id: 'calf', icon: '🐮', name: 'Calf', price: 350, stars: 30, level: 2, does: 'Grows into a cow that gives milk, and one day has a calf of her own.' },
   { id: 'orchard', icon: '🍎', name: 'Apple orchard', price: 250, stars: 25, level: 3, building: true, does: `Three apple trees: 2 apples every day you feed your animals. Apples sell for ${GOODS.apple.price} each.` },
   { id: 'stand', icon: '🏪', name: 'Farm stand', price: 300, stars: 30, level: 3, building: true, does: 'Sell from your own stand: everything you sell is worth more (1 extra coin for every 5).' },
-  { id: 'bottles', icon: '🍼', name: 'Milk bottles', price: 20, level: 3, building: true, tool: true, does: `You need these to milk your cow. Every bottle of milk sells for ${GOODS.milk.price} coins.` },
+  { id: 'bottles', icon: '🍼', name: 'Milk bottles', price: 20, level: 2, building: true, tool: true, does: `You need these to milk your cow. Every bottle of milk sells for ${GOODS.milk.price} coins.` },
   // New friends: homes bring a visitor (home: who moves in); eggs hatch one you don't have yet.
   { id: 'bushegg', icon: '🪺', name: 'Bush egg', price: 150, stars: 15, level: 3, egg: BUSH_EGG, does: 'Platypuses, echidnas and kookaburras all lay eggs! Hatch Paddles the platypus, Spike the echidna or Kooky the kookaburra: always one you don\'t have yet.' },
   { id: 'burrow', icon: '🕳️', name: 'Wombat burrow', price: 200, stars: 20, level: 3, building: true, home: 'wombat', does: 'Dig a cosy burrow and Digby the wombat moves in. He sometimes digs up something pretty for your farm.' },
@@ -384,7 +385,7 @@ function levelUp(f) {
   const birds = f.animals.filter((a) => (a.type === 'chicken' || a.type === 'duck') && grown(a)).length;
   if (f.level < 2 && birds >= BARNYARD_BIRDS) f.level = 2;
   if (f.level < 3 && f.sheared >= 1) f.level = 3;
-  if (f.level < 4 && hasGrown(f, 'cow')) f.level = 4;
+  if (f.level === 3 && hasGrown(f, 'cow')) f.level = 4;   // Dream Farm only after Big Farm, now a calf can come earlier
   return f.level > before ? f.level : 0;
 }
 
@@ -951,7 +952,7 @@ export function createFarm(ctx) {
     if (has('sheep') && !f.built.shears) id = 'shears';
     else if (has('cow') && !f.built.bottles) id = 'bottles';
     else if (f.level >= 2 && !has('sheep')) id = 'lamb';
-    else if (f.level >= 3 && !has('cow')) id = 'calf';
+    else if (f.level >= 2 && !has('cow')) id = 'calf';
     // Dream Farm: the barn, windmill and farmhouse first (the stage goal), then the rock pool for something fresh,
     // the big farmhouse, the other new friends, and last the dinosaur egg.
     else if (f.level >= 4) id = ['barn', 'mill', 'house'].find((b) => !f.built[b]) || (canGet(f, 'rockpool') ? 'rockpool' : null)
@@ -1283,7 +1284,7 @@ export function createFarm(ctx) {
   function levelMoment(n) {
     const lv = LEVELS[n];
     const el = overlay(`<div class="reveal-animal">${lv.icon}</div><h2>New farm stage: ${lv.name}!</h2>
-      <p>${n === 2 ? 'The mystery box, lambs, the duck pond and a strong fence are in the shop now.' : n === 3 ? 'You can buy a calf now! And new Aussie friends are coming: a bush egg and a wombat burrow are in the shop.' : 'The big barn, windmill and farmhouse are in the shop now, and new friends too: a gum tree, a bush paddock and a rock pool!'}</p>
+      <p>${n === 2 ? 'The mystery box, lambs, a calf, the duck pond and a strong fence are in the shop now.' : n === 3 ? 'New Aussie friends are coming: a bush egg and a wombat burrow are in the shop.' : 'The big barn, windmill and farmhouse are in the shop now, and new friends too: a gum tree, a bush paddock and a rock pool!'}</p>
       <button class="farm-btn" data-done>Woohoo! 🎉</button>`, (e) => { if (e.target.closest('[data-done]')) el.remove(); });
     ctx.chime();
     ctx.burst(el.querySelector('.reveal-animal'), 30);

@@ -283,8 +283,8 @@ button:disabled{opacity:.4}
 </div></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="world-rules.js?v=35"></script>
-<script src="world-content.js?v=35"></script>
+<script src="world-rules.js?v=36"></script>
+<script src="world-content.js?v=36"></script>
 <script type="module">
 'use strict';
 /* Rock World, the page (slice 2). The rules live in world-rules.js, the words in world-content.js.
@@ -1045,6 +1045,7 @@ function inReach(x,y,z){return Math.hypot(x+.5-S.ui.bx,z+.5-S.ui.bz)<=REACH&&y-l
 
 /* ---------- the words and buttons ---------- */
 let tool='G',fp=false;
+const MADE=['D','W','T','B','L','V'];   /* things made with 🪚 Make (R.CONFIG.recipes) */
 function firstPiece(){return ORDER.find(t=>(TOUCH||(t!=='P'&&t!=='Y'))&&(TOUCH?R.todayLeftKind(S,t)>0:R.count(S,t)>0))||'walk'}   /* motivation round 5: a pearl or fruit stone is only ever picked by the child */   /* the morning minute starts with a piece from today */
 function burnChip(){if(TOUCH)return'';const n=R.heartList(S).filter(r=>(!r.keys.length||r.keys.some(k=>!hidden.has(k)))&&!(r.state==='platform'&&r.pst==='waiting'&&r.rpAll)).length;return n?w('chip.heart',{n}):''}   /* never a list of wrongs; hidden in the morning minute (round 3 heart) */
 function draw(){const sm=R.summary(S),h=R.house(S);
@@ -1075,11 +1076,11 @@ function draw(){const sm=R.summary(S),h=R.house(S);
   add('walk',icon('walk')+'Walk','Walk');
   add('pick',icon('pick')+'Pick up','Pick up');   /* 15 Dec 2026 (Joel: "they have no pick up"): Pick up in the morning minute too */
   ORDER.forEach(k=>{const c=R.count(S,k);if(!c&&!'GSM'.includes(k))return;const col=k==='M'?(FRUIT[S.tray.M[0]]||FRUIT.l):COL[k];
-    const cc=TOUCH?R.todayLeftKind(S,k):c;if(TOUCH&&!cc)return;add(k,(icon(k,col)||'<span class="sw" style="background:'+col+'"></span>')+pname(k)+'<span class="n">'+(S.ui.endless&&!TOUCH&&'GSMPX'.includes(k)?'∞':'× '+cc)+'</span>',pname(k)+', '+cc)});
+    const cc=TOUCH&&!MADE.includes(k)?R.todayLeftKind(S,k):c;if(TOUCH&&!cc)return;   /* 21 Dec 2026: made things (door, window...) show in the morning minute too */add(k,(icon(k,col)||'<span class="sw" style="background:'+col+'"></span>')+pname(k)+'<span class="n">'+(S.ui.endless&&!TOUCH&&'GSMPX'.includes(k)?'∞':'× '+cc)+'</span>',pname(k)+', '+cc)});
   t.scrollLeft=sl;trayMore();placeStick();   /* visual round 7: never over the tray */
   /* side */
   $('fireBtn').hidden=TOUCH||!R.fireReady(S);
-  $('insideBtn').hidden=TOUCH;$('makeBtn').hidden=TOUCH||buildOver;$('plansBtn').hidden=TOUCH||buildOver;
+  $('insideBtn').hidden=TOUCH;$('makeBtn').hidden=false;   /* 21 Dec 2026 (Joel: "the button to craft has disappeared"): Make shows in the morning minute and after time's up too */$('plansBtn').hidden=TOUCH||buildOver;
   $('insideBtn').innerHTML=fp?'<span class="big">🦅</span>From above':'<span class="big">👀</span>My eyes';$('zin').hidden=fp;$('zout').hidden=fp;
   {const ps=R.planStatus(S);$('autoBtn').hidden=!ps||ps.done;$('outlineBtn').hidden=TOUCH||!ps||ps.done;$('outlineBtn').setAttribute('aria-pressed',planShown()?'false':'true');$('outlineN').textContent=planShown()?'Hide plan':'Show plan'}
   $('lampBtn').hidden=TOUCH||!(sm.hay||sm.leaning);$('lampN').textContent=sm.nightsToFire===0||sm.nightsToFire===1?'Check!':'Check';
@@ -1117,7 +1118,7 @@ function topUp(){if(!S.ui.endless)return;['G','S','P','X'].forEach(k=>{if((S.tra
   FRUITS.forEach(f=>{let n=S.tray.M.filter(x=>x===f).length;while(n++<10)S.tray.M.push(f)})}
 function tryPlace(kind,x,y,z){
   if(TOUCH&&!touchOver&&R.todayLeft(S)&&'GSMPX'.includes(kind)&&!R.todayLeftKind(S,kind)){say(w('touch.notToday',{piece:pname(kind).toLowerCase()}));return false}
-  if(TOUCH&&(touchOver||!R.todayLeft(S))){say(touchOver?w('touch.over'):w('touch.used'));return false}   /* the morning minute: today's pieces only */
+  if(TOUCH&&(touchOver||(!R.todayLeft(S)&&!MADE.includes(kind)))){say(touchOver?w('touch.over'):w('touch.used'));return false}   /* the morning minute: today's pieces only (and things made with the 🪚 Make button) */
   if(timeUp())return false;
   const r=R.place(S,kind,x,y,z,TOUCH?{minute:true}:null);   /* 29 Nov 2026: only pieces laid in the morning minute use up today's */
   if(!r.ok)return fail(r.why,kind);
@@ -1338,8 +1339,10 @@ function drawMake(){drawCuts();const l=$('makeList');l.innerHTML='';R.CONFIG.rec
   const have=c=>c==='any'?R.count(S,'S')+R.count(S,'M')+R.count(S,'G'):R.count(S,c);
   const miss=Object.keys(r.cost).filter(c=>!can&&have(c)<r.cost[c]).map(c=>r.cost[c]+' '+(c==='any'?'pieces':pname(c).toLowerCase())+' (you have '+have(c)+')');
   b.className='pic';b.innerHTML=icon(r.id,null,40)+'<span>'+pname(r.id)+'<small>'+(can?WW.T.pieceFrom[r.id]:w('make.need',{need:miss.join(' and ')}))+'</small></span>';
-  b.onclick=()=>{if(!R.make(S,r.id).ok)return;tool=r.id;save();$('makeSheet').hidden=true;draw();say(w('madeOne',{piece:pname(r.id).toLowerCase()}))};l.appendChild(b)})}
-$('makeBtn').onclick=()=>{drawMake();$('makeSheet').hidden=false};$('makeClose').onclick=()=>{$('makeSheet').hidden=true};
+  b.onclick=()=>{if(!R.make(S,r.id).ok)return;const later=buildOver||(TOUCH&&touchOver);if(!later)tool=r.id;save();closeMake();draw();say(w(later?'madeLater':'madeOne',{piece:pname(r.id).toLowerCase()}))};l.appendChild(b)})}
+/* 21 Dec 2026: the morning minute's clock waits while the Make sheet is open */
+let makeOpenAt=0;function closeMake(){$('makeSheet').hidden=true;if(makeOpenAt&&TOUCH&&!touchOver)touchEnd+=Date.now()-makeOpenAt;makeOpenAt=0}
+$('makeBtn').onclick=()=>{drawMake();$('makeSheet').hidden=false;makeOpenAt=Date.now()};$('makeClose').onclick=closeMake;
 /* heart round 3: the ⭐ in the name chip opens the child's own sticker shelf (one line, never compared) */
 $('who').onclick=()=>{const st=S.stickers||[];if(!st.length){say(w('stickers.none'));return}const c={};st.forEach(x=>{const k=x.id.startsWith('plan-')?'plan':x.id.startsWith('week-')?'week':x.id;c[k]=(c[k]||0)+1});
   say(w('stickers.title')+' '+Object.keys(c).map(k=>w('stickers.'+k,{n:c[k]})).join(' · '),true)};

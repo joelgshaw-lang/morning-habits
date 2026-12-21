@@ -85,6 +85,7 @@
     closer: 'Closer now. Tap again to build.',
     scene: { sky: '☁️ Your rock floats in the sky.', sea: '🌊 Your rock stands in the sea. Wise builders build on the rock!' },
     madeOne: 'You made a {piece}. Tap where it goes.',
+    madeLater: 'You made a {piece}! It is in your tray for your next building time.',
     pickedUp: '✋ The {piece} is back in your tray.',
     plan: {
       note: 'Plans use silver and gems. Keep your gold to build with: it shines brightest in your walls. A plan\'s outline shows on your rock in blue: tap a blue square and your builder fills it in.',
