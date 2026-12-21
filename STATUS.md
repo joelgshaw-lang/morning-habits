@@ -1,12 +1,12 @@
 # Morning Habits app: status
 
-Updated 21 Dec 2026 (app v97 built and tested; goes LIVE when Joel OKs the push to GitHub): a calf from Barnyard, and the Craft (🪚 Make) button back in Rock World. Before that, v96 (below).
+Updated 21 Dec 2026 (app v97 LIVE, pushed 21 Dec, commit 526a322; Joel to check on the iPad): a calf from Barnyard, and the Craft (🪚 Make) button back in Rock World. Before that, v96 (below).
 
-### 🐮🪚 Voice-note fixes, Mon 21 Dec 2026 (v97)
+### 🐮🪚 Voice-note fixes, Mon 21 Dec 2026 (v97, LIVE)
 - **Cow loop (Kids Farm).** Joel: "she can't get a cow until she gets a big farm, and she can't get a big farm until she gets a cow." "She" is **Eliana**: the online save shows her at Barnyard since 18 Dec (2 young lambs, never sheared), and the Calf in the shop said "🔒 Big Farm", while Annabelle got her calf on 17 Dec. **Now:** the Calf (🪙 350 + ⭐ 30) and Milk bottles can be bought from **Barnyard** (were Big Farm). Big Farm still comes from shearing; Dream Farm still needs a grown cow, but only after Big Farm (so no stage is skipped). The Barnyard welcome now lists the calf, and "Ready for 🐮 Calf" shows as the next goal. js/farm.js (`SHOP` calf and bottles level 2, `levelUp`, `goalItem`, `levelMoment`).
 - **Craft button gone (Build on the Rock / Rock World).** The 🪚 Make button (doors, windows, table, bed, lamp, stained glass) was hidden in the 1-minute morning building and once the day's 3 building minutes were used, which is where the kids mostly play now. **Now:** Make shows all the time. In the morning minute, things you make show in the tray and can be laid, and the minute's clock waits while the Make sheet is open. After time's up you can still make things: "You made a door! It is in your tray for your next building time." docs/rock-world/world.html (`MADE`, `closeMake`), world-content.js `madeLater`. Files ?v=36, sw.js v97.
 - **Tested** in a test copy (port 8130, a pretend Eliana farm like her real one): Calf button on at Barnyard, bought it, cow on the farm, next goal milk bottles. Rock World: Make shows with time left, after time's up (made a door, it waited in the tray) and in the morning minute (made a window and laid it; clock paused). 80 rules tests pass, no errors. **Not tried:** the real iPad.
-- **Next:** Joel OKs the push (then open the app twice on the iPad so v97 loads), and Eliana buys her calf.
+- **Next:** open the app twice on the iPad so v97 loads, check both fixes, and Eliana buys her calf.
 
 
 ### ✋ Rock World: pick up blocks (15 Dec 2026, v96, LIVE)
