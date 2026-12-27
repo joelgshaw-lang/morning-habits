@@ -974,6 +974,7 @@ function pop(big = false) {
 // The morning bar: one line ("Start by 7:15 · if we have to ask, −20") and a sun that slides down to 7:15,
 // so children who can't read the clock can see how long is left. (The night bar is hidden by styles.css.)
 const startByText = () => clock.fmtTime(clock.atTime(state.settings.startBy || '07:15', state.settings.dayStartHour)).replace(/am$/, '');
+const noStart = (id) => (state.settings.noStart || []).includes(id);   // (28 Dec 2026) no start-by time for this child
 function windowBarHTML(r = 'morning') {
   const s = state.settings;
   if (r === 'morning') {
@@ -981,7 +982,7 @@ function windowBarHTML(r = 'morning') {
     const open = clock.atTime(s.windowOpen, s.dayStartHour);
     const by = clock.atTime(s.startBy || '07:15', s.dayStartHour);
     const left = now < open ? 1 : now < by ? (by - now) / (by - open) : 0;
-    const phase = now < open ? 'before' : now < by ? 'open' : 'closed';
+    const phase = s.kids.every((k) => noStart(k.id)) ? 'closed' : now < open ? 'before' : now < by ? 'open' : 'closed';
     const pct = (left * 100).toFixed(1);
     const fill = phase === 'open' ? `hsl(${Math.round(120 * left)}, 80%, 50%)` : '';
     const label = phase === 'closed' ? '🌞 Keep going!' : `Start by ${startByText()}`;
@@ -1065,8 +1066,8 @@ function morningInTime(d) {
 const nextJob = (k, d, r) => listFor(k, r).find((h) => !mapFor(d, r)[h.id]);
 
 // Under "Ready, set, go!": before 7:15 the rule, after it a kind word (jobs still earn stars).
-function earlyOffer() {
-  return clock.now() <= clock.atTime(state.settings.startBy || '07:15', state.settings.dayStartHour)
+function earlyOffer(id) {
+  return noStart(id) || clock.now() <= clock.atTime(state.settings.startBy || '07:15', state.settings.dayStartHour)
     ? '' : 'Jobs still earn ⭐ stars';
 }
 
@@ -1101,7 +1102,7 @@ function columnHTML(k, d, r) {
   } else if (notStarted) {
     main = `<button class="go-btn col-go" data-action="go">
       <span class="lights"><i class="r"></i><i class="y"></i><i class="g"></i></span>
-      <span class="go-text">Ready, set, go!</span><span class="go-sub">${earlyOffer()}</span></button>`;
+      <span class="go-text">Ready, set, go!</span><span class="go-sub">${earlyOffer(k.id)}</span></button>`;
   } else if (nightGate) {
     main = `<button class="go-btn night-go col-go" data-action="start-night">
       <span class="go-icon">🌙</span><span class="go-text">Start night chores!</span>
@@ -1279,7 +1280,7 @@ function goTimeVoice() {
     if (now < at || now > at + 5 * 60000 || said.done.includes(before)) continue;
     said.done.push(before);
     writeJSON('goTime', said);
-    const waiting = state.settings.kids.filter((k) => state.days[k.id] && !firstDoneTime(state.days[k.id]) && !state.runs[k.id]);
+    const waiting = state.settings.kids.filter((k) => !noStart(k.id) && state.days[k.id] && !firstDoneTime(state.days[k.id]) && !state.runs[k.id]);
     if (!waiting.length) continue;
     const names = waiting.map((k) => k.name);
     const who = names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
@@ -1563,7 +1564,7 @@ async function readySetGo() {
   burst(app.querySelector(`[data-col="${k.id}"] .next-tile`), 20);
   // Matches the morning rules: start by 7:15, and do the jobs before anyone has to ask.
   const inTime = clock.now() <= clock.atTime(state.settings.startBy || '07:15', state.settings.dayStartHour);
-  speakFor(k.id, inTime ? `Let's go, ${k.name}! You started in time. Now do your jobs before anyone has to ask!`
+  speakFor(k.id, noStart(k.id) ? `Let's go, ${k.name}! Do your jobs before anyone has to ask!` : inTime ? `Let's go, ${k.name}! You started in time. Now do your jobs before anyone has to ask!`
     : `Let's go, ${k.name}! Every job still earns a star.`);
 }
 

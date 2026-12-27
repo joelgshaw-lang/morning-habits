@@ -1,5 +1,13 @@
 # Morning Habits app: status
 
+Updated 28 Dec 2026 (app v99, pushed 28 Dec after Joel's "Yes, go live"; Joel to check on the iPad).
+
+### 🚦 No hard start time for Judah (28 Dec 2026, v99)
+- Joel's note said "cheetah"; he confirmed it is Judah. Judah earns morning coins whatever time he starts, and gets no "it's go time!" calls. Eliana and Annabelle keep 7:15.
+- Switch for each child: Grown-ups → ⚙️ Settings → ☀️ Morning jobs → "Who has a start time?" (`settings.noStart`; saved on each day's plan, so past coins never change; `startByMs` in js/family.js).
+- Left alone: jobs after 7:30 still pay 1 coin instead of 2, with no on-time bonus.
+- **Tested** in a copy with a pretend family at 7:20. **Not tried:** the real iPad.
+
 Updated 28 Dec 2026 (app v98, pushed 28 Dec after Joel's "Yes, go live"; Joel to check on the iPad).
 
 ### 🏷️⏳ Joel's dictated notes, 26 to 28 Dec 2026 (v98)
@@ -8,7 +16,7 @@ Updated 28 Dec 2026 (app v98, pushed 28 Dec after Joel's "Yes, go live"; Joel to
 - **New morning jobs, 5 minutes each:** Annabelle "Read with a parent", Eliana "Spelling drills" (a timer only; she opens Spelling Quest herself). Added once per child, never on a day already started (`addNewJobs`).
 - **Wood and chaff:** land on top of the walls, spread out; old piles spread once (`landHay`, `respreadHay`). Fires now knock down fewer blocks than before. Files ?v=37.
 - **Tested** in a copy with a pretend family at iPad size; 84 rules tests pass. **Not tried:** the real iPad.
-- **Waiting on Joel:** who "cheetah" is ("turn off the hard start time"; `startBy` is one setting for everyone, nothing changed); which later ideas to build (bigger island, child-built bridges, new Bible worlds, weekly or family challenge).
+- **Waiting on Joel:** which later ideas to build (bigger island, child-built bridges, new Bible worlds, weekly or family challenge).
 - **Found, not fixed:** iPad upright squashes the job card (already in v97); the Town fountain says "lucky coins" (js/town.js).
 
 Updated 21 Dec 2026 (app v97 LIVE, pushed 21 Dec, commit 526a322; Joel to check on the iPad): a calf from Barnyard, and the Craft (🪚 Make) button back in Rock World. Before that, v96 (below).

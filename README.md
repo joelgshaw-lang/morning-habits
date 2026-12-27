@@ -57,7 +57,7 @@ Tips for a shared kitchen iPad:
 
 These win over anything older further down.
 
-- **Morning:** tap **Ready, set, go!** by 7:15 (change it in Grown-ups → Morning). Starting later means no coins that morning (job stars still count). If a grown-up has to ask (🔔), that routine loses 🪙 20, once, and the day never goes below zero. The child's column shows which job, plus "Tomorrow is a fresh start."
+- **Morning:** tap **Ready, set, go!** by 7:15 (change it in Grown-ups → Morning). Starting later means no coins that morning (job stars still count). Each child's start time can be turned off there too (off for Judah since 28 Dec 2026, v99). If a grown-up has to ask (🔔), that routine loses 🪙 20, once, and the day never goes below zero. The child's column shows which job, plus "Tomorrow is a fresh start."
 - **🍓 Fruit time:** after Ready, set, go, each child meets the next 3 fruits of the Spirit (✓ this is / ✗ this is not pictures, read aloud), gives stars (under-8s get 3 face stars, 8+ get 5), then a 2-question "which fruit is which" quiz. After all 9 they pick their own fruit for the week. "Not today" is always allowed. Their Fruit Friend badge shows on their column.
 - **Night:** house jobs only (bath, teeth and bed are off the iPad). Then **🌙 Going up!**: one night fruit question and "How did your fruit go today?", then goodnight. The iPad stays downstairs. No farm at night.
 - **Next morning:** a grown-up taps **Last night 🛏️** (PIN): stayed in bed 🪙 15, got up once 🪙 5, otherwise nothing.

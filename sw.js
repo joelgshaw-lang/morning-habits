@@ -1,6 +1,6 @@
 // Offline support: serve from cache first, refresh the cache in the background.
 // Bump VERSION when you deploy a change so old files are cleared.
-const VERSION = 'v98';   // (28 Dec 2026) Sell a building (20% back); ⏳ Visits settings and children's own building visits; Read with a parent and Spelling drills; weak blocks spread along the walls
+const VERSION = 'v99';   // (28 Dec 2026) Start time on or off for each child (off for Judah)
 const CACHE = `morning-${VERSION}`;
 // The app itself. An update only installs if every one of these downloads, so keep this list short.
 const ASSETS = [

@@ -263,8 +263,10 @@ export function createPortal(ctx) {
   function morningTab() {
     const k = ctx.kid(kidId);
     return `${kidChips()}
-      <div class="job-row-edit"><span class="ji">⏰</span><b>Everyone starts by <span class="start-by">${state.settings.startBy || '07:15'}</span><small> or that morning's job coins are lost (stars still count)</small></b>
+      <div class="job-row-edit"><span class="ji">⏰</span><b>Start by <span class="start-by">${state.settings.startBy || '07:15'}</span><small> or that morning's job coins are lost (stars still count)</small></b>
         <span class="stepper"><button data-start-by="-5">−5 min</button><button data-start-by="5">+5 min</button></span></div>
+      <div class="job-row-edit"><span class="ji">🚦</span><b>Who has a start time?<small> ${kids().map((x) => `${esc(x.name)}: ${(state.settings.noStart || []).includes(x.id) ? 'off' : 'on'}`).join(' · ')}. Off = coins whatever time they start</small></b>
+        <span class="assign">${kids().map((x) => `<button class="${(state.settings.noStart || []).includes(x.id) ? '' : 'on'}" style="--kid:${x.color}" data-start-who="${x.id}" aria-label="${esc(x.name)}: start time">${x.avatar}</button>`).join('')}</span></div>
       <p>${esc(k.name)}'s morning jobs, in order.</p>
       ${k.habits.map((h, i) => `<div class="job-row-edit"><span class="ji">${h.icon}</span><b>${esc(h.name)}${h.type === 'timer' ? ' ⏱' : ''}</b>
         <button class="del" data-up="${i}" ${i ? '' : 'disabled'} aria-label="Move up">⬆️</button>
@@ -511,6 +513,11 @@ export function createPortal(ctx) {
       state.settings.startBy = `${String(Math.floor(mins / 60)).padStart(2, '0')}:${String(mins % 60).padStart(2, '0')}`;
       saveSettings();
       return draw();
+    }
+    if (ds.startWho) {   // (28 Dec 2026) turn the start time on or off for one child
+      const off = state.settings.noStart || [];
+      state.settings.noStart = off.includes(ds.startWho) ? off.filter((x) => x !== ds.startWho) : [...off, ds.startWho];
+      saveSettings(); draw(); return ctx.render();   // today follows the change straight away
     }
     if (ds.visit) {
       const row = VISIT_ROWS.find((r) => r[0] === ds.visit), v = visitSet();

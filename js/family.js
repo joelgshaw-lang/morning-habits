@@ -87,6 +87,7 @@ export function planFor(settings, kid) {
     bedtime: kid.nightHabits.map((h) => ({ id: h.id })),
     extras: Object.fromEntries(settings.extraChores.map((c) => [c.id, c.coins || 2])),
     startBy: settings.startBy || '07:15',
+    ...((settings.noStart || []).includes(kid.id) ? { noStart: true } : {}),   // (28 Dec 2026) saved with the day, so past days never change
     rules: RULES_VERSION,
   };
 }
@@ -118,6 +119,7 @@ function oldBedtimeBonus(settings, kid, day, bedtime) {
 
 // The "start by" time (7:15) on a day, as a timestamp.
 export function startByMs(settings, day) {
+  if (day.plan?.noStart) return Infinity;   // this child has no start-by time
   return onDay(day.dayKey, day.plan?.startBy || settings.startBy || '07:15');
 }
 
