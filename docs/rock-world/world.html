@@ -283,8 +283,8 @@ button:disabled{opacity:.4}
 </div></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="world-rules.js?v=36"></script>
-<script src="world-content.js?v=36"></script>
+<script src="world-rules.js?v=37"></script>
+<script src="world-content.js?v=37"></script>
 <script type="module">
 'use strict';
 /* Rock World, the page (slice 2). The rules live in world-rules.js, the words in world-content.js.
@@ -1603,10 +1603,11 @@ $('touchDone').onclick=()=>{clearInterval(touchTimer);if(window.parent!==window)
 let buildOver=false,buildTick=0,buildSaid=false;
 const timeOn=()=>LIVE&&!TOUCH&&!demo;
 function timeFmt(n){n=Math.ceil(n);return Math.floor(n/60)+':'+String(n%60).padStart(2,'0')}
-function timeUp(){if(!buildOver)return false;say(w('time.up'));return true}
+const MORE=()=>QS.get('more')==='1'?'time.more':'time.up';   /* 28 Dec 2026: another visit later today, or done for today */
+function timeUp(){if(!buildOver)return false;say(w(MORE()));return true}
 function timeShow(){const c=$('buildClock');if(!timeOn()||!S||!S.today){c.hidden=true;$('timeBar').hidden=true;return}const left=R.buildLeft(S);
-  c.hidden=buildOver;c.textContent=w('time.chip',{time:timeFmt(left)});$('timeBar').hidden=!buildOver;$('timeWords').textContent=w('time.bar')}
-function timeOver(quiet){if(buildOver)return;buildOver=true;tool='walk';pending=null;save();timeShow();draw();if(!quiet)say(w('time.up'),true)}
+  c.hidden=buildOver;c.textContent=w('time.chip',{time:timeFmt(left)});$('timeBar').hidden=!buildOver;$('timeWords').textContent=w(QS.get('more')==='1'?'time.moreBar':'time.bar')}
+function timeOver(quiet){if(buildOver)return;buildOver=true;tool='walk';pending=null;save();timeShow();draw();if(!quiet)say(w(MORE()),true)}
 function timeStep(){if(!timeOn()||!S||!S.today){timeShow();return}const now=performance.now(),dt=buildTick?Math.min(2,(now-buildTick)/1000):0;buildTick=now;
   if(document.hidden||buildOver){timeShow();return}const left=R.spendBuild(S,dt);
   if(left<=30&&!buildSaid&&left>0){buildSaid=true;say(w('time.soon'))}
@@ -1846,13 +1847,15 @@ function start(){clearActs();S=load()||freshState();mend(S);R.setPull(S,QS.get('
   if(LIVE){S.ui.endless=false;S.ui.chaffRain=false;S.ui.qbarOff=true}   /* the children's game: no endless pieces, no test hard moments, no test buttons */
   else{if(!S.ui.endless2){S.ui.endless=true;S.ui.endless2=1}if(!S.ui.chaffRain2){S.ui.chaffRain=true;S.ui.chaffRain2=1}}chaffNext=performance.now()+8000;topUp();
   const live=LIVE?liveCatchUp():null;   /* 27 Nov 2026 (Joel: "give me unlimited number of jewels"): endless pieces start on for testing */
+  if(LIVE&&!TOUCH)R.startVisit(S,QS.get('visit'),+QS.get('mins'));   /* 28 Dec 2026: this visit's own minutes */
+  R.respreadHay(S,Math.random);   /* 28 Dec 2026: old piles of wood and chaff move up onto the walls, once */
   tool=firstPiece();fp=false;walkPath=[];pops.clear();
   builder.clear?builder.clear():builder.children.slice().forEach(c=>builder.remove(c));cloud=null;moodParts.length=0;farmerSprite=null;loadFarmer();
   setScene(S.ui.scene||'sky');groundHalf=-1;drawGround();drawMiddle();rebuild();unstick();dist=niceDist();goalT.set(S.ui.bx,1,S.ui.bz);tgt.copy(goalT);draw();
   $('testBtn').hidden=TOUCH||LIVE;$('homeBtn').hidden=!(LIVE&&INFRAME)||TOUCH;
   if(live)liveShow(live);else if(TOUCH)startTouch();else say(S.ui.seen?w('welcomeBack'):w('hello'),true);
   if(!TOUCH&&(S.ui.fireWait||S.fireOwed)&&R.fireReady(S))setTimeout(()=>ask(w('fire.title'),w('fire.away')+' '+w('fire.text')+(R.stormDue(S)?w('fire.storm'):''),w('fire.light'),'',()=>runNight(),{noNo:1,alt:{label:w('fire.lookFirst'),fn:()=>{say(w('fire.looking'),true)}}}),900);   /* "Not yet" waits once: next visit only "Light the fire" (round 2 heart) */
-  buildOver=false;buildSaid=false;buildTick=0;if(timeOn()&&R.buildLeft(S)<=0){buildOver=true;tool='walk';draw();setTimeout(()=>say(w('time.up'),true),400)}timeShow();
+  buildOver=false;buildSaid=false;buildTick=0;if(timeOn()&&R.buildLeft(S)<=0){buildOver=true;tool='walk';draw();setTimeout(()=>say(w(MORE()),true),400)}timeShow();
   S.ui.seen=true;save()}
 /* ---------- where the rock is: ☁️ in the sky or 🌊 in the sea (27 Nov 2026, Joel: "give the option in the sky or in the sea.
    Make it look much better"). Both are built once from merged blocks with soft corner shading (one draw job per material),

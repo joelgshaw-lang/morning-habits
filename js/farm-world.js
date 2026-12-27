@@ -309,6 +309,8 @@ export function spotFor(f, KINDS, id, i, j) {
 }
 
 const ripe = (b) => !!b.crop && b.growth >= CROPS[b.crop].grow;
+/** The painted picture of a building (used when a child sells one), or null. */
+export const pieceImg = (id) => { const p = PIECE[id === 'orchard' ? 'tree' : id]; return p?.img ? `${ART}${p.img}.webp` : null; };
 export const ripeBeds = (f) => (f.world?.beds || []).filter(ripe);
 
 // ---------- drawing ----------

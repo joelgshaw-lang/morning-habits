@@ -1,5 +1,16 @@
 # Morning Habits app: status
 
+Updated 28 Dec 2026 (app v98, pushed 28 Dec after Joel's "Yes, go live"; Joel to check on the iPad).
+
+### 🏷️⏳ Joel's dictated notes, 26 to 28 Dec 2026 (v98)
+- **Sell a building:** 20% back, no stars, "are you sure?", hold, 10 seconds to bring it back. Blocked with a reason when something depends on it or a friend lives there. `f.level` never drops. js/farm.js (`BUILD_SHARE`, `buildingsOf`, `sellBuilding`).
+- **Visits:** Grown-ups → ⚙️ Settings → ⏳ Visits, for all children together (`settings.visits`). Default 2 farm (was 3) and 2 building visits, 3 minutes each. 🏗️ Build more on the board is new (`rockVisit`). An hour apart, last one after lunch; the 1-minute morning building uses no visit. **2 building visits is a guess** at an unclear note: Joel to confirm.
+- **New morning jobs, 5 minutes each:** Annabelle "Read with a parent", Eliana "Spelling drills" (a timer only; she opens Spelling Quest herself). Added once per child, never on a day already started (`addNewJobs`).
+- **Wood and chaff:** land on top of the walls, spread out; old piles spread once (`landHay`, `respreadHay`). Fires now knock down fewer blocks than before. Files ?v=37.
+- **Tested** in a copy with a pretend family at iPad size; 84 rules tests pass. **Not tried:** the real iPad.
+- **Waiting on Joel:** who "cheetah" is ("turn off the hard start time"; `startBy` is one setting for everyone, nothing changed); which later ideas to build (bigger island, child-built bridges, new Bible worlds, weekly or family challenge).
+- **Found, not fixed:** iPad upright squashes the job card (already in v97); the Town fountain says "lucky coins" (js/town.js).
+
 Updated 21 Dec 2026 (app v97 LIVE, pushed 21 Dec, commit 526a322; Joel to check on the iPad): a calf from Barnyard, and the Craft (🪚 Make) button back in Rock World. Before that, v96 (below).
 
 ### 🐮🪚 Voice-note fixes, Mon 21 Dec 2026 (v97, LIVE)

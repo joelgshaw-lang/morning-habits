@@ -5,6 +5,14 @@ export const GROWN_MINUTES = 3;
 
 // Default family setup. Saved to IndexedDB on first run; grown-ups change it in the Grown-ups portal.
 
+// 28 Dec 2026 (Joel's dictated notes of 27 Dec): "five minutes of reading with a parent" for Annabelle and "five minutes of spelling
+// drills" for Eliana. Timed morning jobs like Singing: tap to start, the job ticks itself at 5 minutes. app.js (addNewJobs) puts them
+// on a saved list once, so a grown-up who takes one off in Grown-ups keeps it off. say: what the child hears when it starts.
+export const NEW_JOBS = {
+  annabelle: [{ id: 'readparent', name: 'Read with a parent', icon: '📚', type: 'practice', minutes: 5, say: 'Find Mum or Dad and a good book.' }],
+  eliana: [{ id: 'spelling', name: 'Spelling drills', icon: '🔤', type: 'practice', minutes: 5, say: 'Open your Spelling Quest app and do your Daily Quest.' }],
+};
+
 const baseHabits = (chore) => [
   { id: 'bed', name: 'Make bed', icon: '🛏️' },
   { id: 'pray', name: 'Pray', icon: '🙏', type: 'timer' },
@@ -24,7 +32,10 @@ const nightHabits = () => [];
 
 // Bump version when adding fields; app.js fills missing fields into saved settings.
 export const DEFAULT_SETTINGS = {
-  version: 13,
+  version: 14,
+  // 28 Dec 2026 (Joel): how many farm and Build on the Rock visits each child gets a day, and the minutes in each.
+  // Grown-ups change them in Grown-ups → Settings → ⏳ Visits.
+  visits: { farm: 2, farmMin: 3, rock: 2, rockMin: 3 },
   reviewDay: 0,   // 🗓️ weekly review day (0 = Sunday … 6 = Saturday), first thing that morning (24 Nov 2026)
   windowOpen: '06:30',
   startBy: '07:15', // start the morning by this time, or that morning's job coins are lost (job stars still count)
@@ -77,12 +88,12 @@ export const DEFAULT_SETTINGS = {
   kids: [
     {
       id: 'eliana', name: 'Eliana', age: 12, avatar: '🦋', color: '#7c3aed', prayerMinutes: 10,
-      habits: baseHabits({ id: 'trash', name: 'Take out trash', icon: '🗑️' }),
+      habits: [...baseHabits({ id: 'trash', name: 'Take out trash', icon: '🗑️' }), ...NEW_JOBS.eliana],
       nightHabits: nightHabits(),
     },
     {
       id: 'annabelle', name: 'Annabelle', age: 8, avatar: '🌸', color: '#db2777', prayerMinutes: 5,
-      habits: baseHabits({ id: 'dishwasher', name: 'Dishwasher', icon: '🍽️' }),
+      habits: [...baseHabits({ id: 'dishwasher', name: 'Dishwasher', icon: '🍽️' }), ...NEW_JOBS.annabelle],
       nightHabits: nightHabits(),
     },
     {

@@ -39,7 +39,6 @@
     stormEveryDays: 14,                               // storms are rare, and only after the rock-and-sand lesson
     caveSteps: 4,                                     // a block can reach this many steps sideways from a block that sits on the ground (27 Nov, round 1: 3 -> 4, and no block may be laid further out)
     /* round 1 (designer, 27 Nov 2026): keep the fire real once a home stands, with mercy */
-    hayAtWall: { 6: 0.25, 8: 0.4, 12: 0.5 },          // while the home is whole, this share of hay lands on the ground against its outside wall
     maxFall: { 6: 8, 8: 20, 12: null },               // the most blocks that can fall in one fire (null = no limit). 28 Nov 2026 (Joel: "more of a risk"): was 6 / 10
     lossEvery: { 6: 4, 8: 2, 12: 2 },   // 27 Nov 2026 (Joel): keep some loss; words say "broke in the fall", never "burned"                 // 28 Nov 2026: of the blocks a fire or storm knocks down, every 4th (age 6) or every 2nd is lost for good ("he will suffer loss", 1 Cor 3:15); the rest can be put back
     practiceFirstFire: true,                          // a child's first fire burns hay but nothing falls
@@ -358,6 +357,9 @@
      in s.today so a new day (3am) starts fresh and closing and opening the game never resets it */
   function buildLeft(s) { return Math.max(0, CONFIG.buildSecs - (s.today.buildSec || 0)); }
   function spendBuild(s, sec) { if (!(sec > 0)) return buildLeft(s); s.today.buildSec = Math.min(CONFIG.buildSecs, (s.today.buildSec || 0) + Math.min(sec, 30)); return buildLeft(s); }   // at most 30 s at a time (a sleeping iPad never eats the day)
+  /* 28 Dec 2026 (Joel: visits a day and minutes are the grown-ups' setting): each visit has its own id and its own minutes. The same id again
+     (the page reloading) carries on with what was left; a new id starts the clock again. */
+  function startVisit(s, id, mins) { if (mins > 0) CONFIG.buildSecs = Math.min(60, mins) * 60; if (id && s.today.visit !== id) { s.today.visit = id; s.today.buildSec = 0; } return buildLeft(s); }
   function addItem0(s, it, rng) {
     var kind = it && it.kind, n = CONFIG.blocksPerAct, cap = CONFIG.dailyCap, t = s.today;
     var free = !!(it && (it.practice || it.from === 'prayer' || it.from === 'goal'));
@@ -400,43 +402,55 @@
     return { ok: false, why: 'ignored' };
   }
 
-  /* hay lands by itself on top of the walls still going up (the lowest first), so what is built next rests on it.
-     With nothing built yet it lands on the bare rock. Never in the family middle, never on a door, window or furniture. */
+  /* A weak block lands by itself on top of a wall the child has built. 28 Dec 2026 (Joel: "the wood and chaff is just piling up in one
+     area but I wanted to actually go on the walls that have specifically been built"): it used to pick the lowest, newest block, which was often the
+     last weak block or the ground beside the house, so they made one pile. Now it picks a wall (two blocks high or more) with no weak block on
+     it, as far from the other weak blocks as it can (4 squares away counts as far). No walls yet: any other block that was laid. Nothing
+     laid: the bare rock. Never on another weak block, a door, a window or furniture, and never in the family middle. */
   function openSky(s, x, z) { for (var y = 0; y < CONFIG.maxY; y++) if (s.b[key(x, y, z)]) return false; return true; }
-  function landHay(s, n, rng, mat) {
-    var out = [], P = CONFIG.plot, maxY = CONFIG.maxY;
-    for (var i = 0; i < n; i++) {
-      var cols = {};
-      Object.keys(s.b).forEach(function (k) {
-        var p = un(k), b = s.b[k]; if (!SOLID[b.t] || p[0] >= P) return; var c = p[0] + ',' + p[2];
-        if (!cols[c] || p[1] > cols[c].y) cols[c] = { x: p[0], y: p[1], z: p[2], d: b.d, t: b.t };
-      });
-      var list = Object.keys(cols).map(function (c) { return cols[c]; }).filter(function (c) {
-        return c.y + 1 < maxY - 1 && c.t !== 'd' && c.t !== 'D' && c.t !== 'W' && c.t !== 'X' && !s.b[key(c.x, c.y + 1, c.z)];
-      });
-      list.sort(function (a, b) { return (a.y - b.y) || (b.d - a.d) || (a.x - b.x) || (a.z - b.z); });
-      list = list.slice(0, 6);
-      var x, y, z, h = house(s), wallSpots = [];
-      if (h.room && h.room.home && rng() < (CONFIG.hayAtWall[s.age] || 0)) {
-        var inside = {}; h.room.cells.forEach(function (c) { inside[c[0] + ',' + c[1]] = 1; });
-        for (var wx = 0; wx < P; wx++) for (var wz = 0; wz < P; wz++) {
-          if (!isWall(s, wx, wz)) continue;
-          SIDES4.forEach(function (d) { var ax = wx + d[0], az = wz + d[1];
-            if (inside[ax + ',' + az] || !onPlot(s, ax, az) || onPlot(s, ax, az) === 'locked' || !openSky(s, ax, az)) return;
-            if (wallSpots.every(function (q) { return q[0] !== ax || q[1] !== az; })) wallSpots.push([ax, az]); });
-        }
-      }
-      if (wallSpots.length) { var ws = wallSpots[Math.floor(rng() * wallSpots.length) % wallSpots.length]; x = ws[0]; y = 0; z = ws[1]; }
-      else if (list.length) { var c = list[Math.floor(rng() * list.length) % list.length]; x = c.x; y = c.y + 1; z = c.z; }
-      else {
-        var spots = [];
-        var rh = rockHalf(s); for (var xx = 0; xx < P; xx++) for (var zz = 0; zz < P; zz++) if (ground(s, xx, zz, rh) === 'rock' && openSky(s, xx, zz)) spots.push([xx, zz]);
-        if (!spots.length) continue;
-        var sp = spots[Math.floor(rng() * spots.length) % spots.length]; x = sp[0]; y = 0; z = sp[1];
-      }
-      s.b[key(x, y, z)] = { t: 'H', d: s.day, m: mat || 'hay' }; out.push(key(x, y, z));
-    }
+  var HOLDS = { G: 1, S: 1, M: 1, P: 1, Y: 1 };
+  function hayColumns(s) {   // the top of every column that could take a weak block, and where the weak blocks already are
+    var P = CONFIG.plot, cols = {}, weak = [];
+    Object.keys(s.b).forEach(function (k) {
+      var p = un(k), b = s.b[k]; if (p[0] >= P) return; var c = p[0] + ',' + p[2], o = cols[c] || (cols[c] = { x: p[0], y: -1, z: p[2], t: null, weak: 0 });
+      if (b.t === 'H') { o.weak = 1; weak.push([p[0], p[2]]); }
+      if (p[1] > o.y) { o.y = p[1]; o.t = b.t; }
+    });
+    return { weak: weak, list: Object.keys(cols).map(function (c) { return cols[c]; }).filter(function (c) { return !c.weak && HOLDS[c.t] && c.y + 1 < CONFIG.maxY - 1; }) };
+  }
+  function farthest(list, weak) {
+    var best = -1, out = [];
+    list.forEach(function (c) { var d = 4; weak.forEach(function (q) { d = Math.min(d, Math.max(Math.abs(q[0] - c.x), Math.abs(q[1] - c.z))); }); if (d > best) { best = d; out = []; } if (d === best) out.push(c); });
     return out;
+  }
+  function haySpot(s, rng) {
+    var h = hayColumns(s), walls = h.list.filter(function (c) { return isWall(s, c.x, c.z); }), list = farthest(walls.length ? walls : h.list, h.weak);
+    if (!list.length) { var P = CONFIG.plot, rh = rockHalf(s); for (var x = 0; x < P; x++) for (var z = 0; z < P; z++) if (ground(s, x, z, rh) === 'rock' && openSky(s, x, z)) list.push({ x: x, y: -1, z: z }); }
+    if (!list.length) return null;
+    var c = list[Math.floor(rng() * list.length) % list.length]; return key(c.x, c.y + 1, c.z);
+  }
+  function landHay(s, n, rng, mat) {
+    var out = [];
+    for (var i = 0; i < n; i++) { var k = haySpot(s, rng); if (!k) break; s.b[k] = { t: 'H', d: s.day, m: mat || 'hay' }; out.push(k); }
+    return out;
+  }
+  /* once for each saved building (28 Dec 2026): weak blocks already in a pile, on the ground, or side by side on one wall, spread out along
+     the walls. A home that is closed in stays closed in. Only the weak block itself moves, with its sorry, plan and hard moment. One that something rests on, one holding a platform's place, and one the mould
+     spread to (it is part of a wall) stay where they are. Good blocks never move, and nothing falls. */
+  function respreadHay(s, rng) {
+    if (s.spread28) return []; s.spread28 = 1;
+    var moved = [], room = function () { var h = house(s); return (h.room ? 1 : 0) + (h.room && h.room.home ? 1 : 0); }, was = room();
+    var gap = function (k) { var p = un(k), d = 4; Object.keys(s.b).forEach(function (q) { if (q === k || s.b[q].t !== 'H') return; var c = un(q); d = Math.min(d, Math.max(Math.abs(c[0] - p[0]), Math.abs(c[2] - p[2]))); }); return d; };   // how far to the nearest other weak block
+    Object.keys(s.b).filter(function (k) { return s.b[k].t === 'H'; }).sort(function (a, b) { return un(b)[1] - un(a)[1]; }).forEach(function (k) {
+      var b = s.b[k], p = un(k), under = s.b[key(p[0], p[1] - 1, p[2])];
+      if (b.inf || b.pf != null || b.pr || !canLift(s, k)) return;
+      var piled = p[1] === 0 || (under && under.t === 'H'), near = gap(k); if (!piled && near > 1) return;
+      if (!hayColumns(s).list.some(function (c) { return isWall(s, c.x, c.z); })) return;
+      var onRock = b.r; delete s.b[k]; var to = haySpot(s, rng); delete b.r; s.b[to] = b;
+      if (room() < was || (!piled && gap(to) <= near)) { delete s.b[to]; if (onRock) b.r = onRock; s.b[k] = b; return; }
+      moved.push([k, to]);
+    });
+    return moved;
   }
 
   /* ---------- sorry, and how the next day goes (28 Nov 2026, Joel: "they could say sorry ... if they continue to be that same
@@ -898,7 +912,7 @@
 
   return { CONFIG: CONFIG, SOLID: SOLID, CUBE: CUBE, FURN: FURN, TRAY_KINDS: TRAY_KINDS, key: key, un: un, ageBand: ageBand,
     fresh: fresh, ground: ground, onPlot: onPlot, rockHalf: rockHalf, MATERIALS: MATERIALS, count: count, trayTotal: trayTotal, canPlace: canPlace, place: place, pickUp: pickUp, underWeak: underWeak,
-    canMake: canMake, make: make, swapIn: swapIn, planCells: planCells, planOf: planOf, canBuyPlan: canBuyPlan, buyPlan: buyPlan, usePlan: usePlan, clearPlan: clearPlan, planStatus: planStatus, setPull: setPull, planSpot: planSpot, addItem: addItem, todayLeft: todayLeft, todayLeftKind: todayLeftKind, buildLeft: buildLeft, spendBuild: spendBuild, canLift: canLift, landHay: landHay, forgive: forgive, sorry: sorry, sorryArea: sorryArea, heartList: heartList, spreadMould: spreadMould, mouldSoon: mouldSoon, rightOwed: rightOwed, setFocus: setFocus, nailDay: nailDay, focusOf: focusOf, cutsOpen: cutsOpen, planMake: planMake, canPlan: canPlan, held: held, platformState: platformState, fillPlatform: fillPlatform, fillArea: fillArea, rightArea: rightArea, propArea: propArea, forgiveArea: forgiveArea, weakState: weakState, crackLevel: crackLevel, canProp: canProp, prop: prop, fillBrace: fillBrace, areaCount: areaCount, putBack: putBack, putBackLeft: putBackLeft,
+    canMake: canMake, make: make, swapIn: swapIn, planCells: planCells, planOf: planOf, canBuyPlan: canBuyPlan, buyPlan: buyPlan, usePlan: usePlan, clearPlan: clearPlan, planStatus: planStatus, setPull: setPull, planSpot: planSpot, addItem: addItem, todayLeft: todayLeft, todayLeftKind: todayLeftKind, buildLeft: buildLeft, spendBuild: spendBuild, startVisit: startVisit, respreadHay: respreadHay, canLift: canLift, landHay: landHay, forgive: forgive, sorry: sorry, sorryArea: sorryArea, heartList: heartList, spreadMould: spreadMould, mouldSoon: mouldSoon, rightOwed: rightOwed, setFocus: setFocus, nailDay: nailDay, focusOf: focusOf, cutsOpen: cutsOpen, planMake: planMake, canPlan: canPlan, held: held, platformState: platformState, fillPlatform: fillPlatform, fillArea: fillArea, rightArea: rightArea, propArea: propArea, forgiveArea: forgiveArea, weakState: weakState, crackLevel: crackLevel, canProp: canProp, prop: prop, fillBrace: fillBrace, areaCount: areaCount, putBack: putBack, putBackLeft: putBackLeft,
     stands: stands, fallSets: fallSets, isFireNight: isFireNight, nightsToFire: nightsToFire, stormDue: stormDue, fireReady: fireReady,
     fire: fire, storm: storm, night: night, endDay: endDay, startDay: startDay, nextDay: nextDay,
     isWall: isWall, house: house, checkMiles: checkMiles, nextStep: nextStep, level: level, summary: summary };

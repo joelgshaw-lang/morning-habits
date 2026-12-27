@@ -406,10 +406,42 @@ test('a finished plan is built again somewhere new; an unknown plan in a save is
   var sp = R.planSpot(s, 'cottage', 8, 8); assert(sp.x0 !== 6 || sp.z0 !== 6, 'not on top of the finished one');
   s.plans.active = { id: 'palace', x0: 1, z0: 1 }; assert.equal(R.planStatus(s), null); assert.equal(s.plans.active, null);
 });
-test('while a home stands, some hay lands against its outside wall', function () {
-  var s = kid(12); home(s); R.checkMiles(s); var r = rng(11), atWall = 0;
-  for (var i = 0; i < 40; i++) { var k = R.landHay(s, 1, r, 'wood')[0]; var p = R.un(k); if (p[1] === 0) atWall++; delete s.b[k]; }
-  assert(atWall >= 12 && atWall <= 28, 'about half at age 12: ' + atWall);
+test('28 Dec 2026: a weak block lands on top of a wall that was built, never on the ground, and they spread out', function () {
+  for (var seed = 1; seed <= 20; seed++) {
+    var s = kid(12); home(s); R.checkMiles(s); put(s, 'G', 15, 0, 15); put(s, 'H', 20, 0, 20); var r = rng(seed), at = [];
+    for (var i = 0; i < 6; i++) { var k = R.landHay(s, 1, r, 'wood')[0], p = R.un(k); assert(R.isWall(s, p[0], p[2]) && p[1] === 3, 'on top of a wall: ' + k); at.push(p); }
+    at.slice(0, 4).forEach(function (a, i) { at.slice(0, i).forEach(function (b) { assert(Math.max(Math.abs(a[0] - b[0]), Math.abs(a[2] - b[2])) >= 2, 'spread out'); }); });
+  }
+});
+test('28 Dec 2026: when every wall has a weak block, the next goes on another good block, never on a weak one', function () {
+  var s = kid(); put(s, 'S', 6, 0, 6); put(s, 'S', 6, 1, 6); put(s, 'G', 10, 0, 10); var r = rng(3);
+  assert.equal(R.landHay(s, 1, r)[0], '6,2,6'); assert.equal(R.landHay(s, 1, r)[0], '10,1,10');
+  var p = R.un(R.landHay(s, 1, r)[0]); assert.equal(p[1], 0, 'then the bare rock');
+});
+test('28 Dec 2026: an old pile moves up onto the walls once; good blocks stay, nothing is lost or falls', function () {
+  var s = kid(12); home(s); R.checkMiles(s); var r = rng(2);
+  [[15, 0, 15], [15, 1, 15], [15, 2, 15], [16, 0, 15], [18, 0, 18]].forEach(function (p, i) { put(s, 'H', p[0], p[1], p[2]); s.b[key(p[0], p[1], p[2])].mo = 'rude'; s.b[key(p[0], p[1], p[2])].so = i + 1; });
+  put(s, 'G', 18, 1, 18);   // a good block rests on this weak one: it stays
+  s.b['4,1,5'].t = 'H'; s.b['4,1,5'].inf = { t: 'S' };   // the mould spread to this one: it is part of the wall
+  var good = Object.keys(s.b).filter(function (k) { return s.b[k].t !== 'H'; }).sort().join(), n = Object.keys(s.b).length;
+  var moved = R.respreadHay(s, r); assert.equal(moved.length, 4);
+  assert.equal(Object.keys(s.b).filter(function (k) { return s.b[k].t !== 'H'; }).sort().join(), good, 'good blocks stay put'); assert.equal(Object.keys(s.b).length, n);
+  moved.forEach(function (m) { var p = R.un(m[1]); assert(R.isWall(s, p[0], p[2])); assert(s.b[m[1]].so && s.b[m[1]].mo === 'rude', 'its sorry comes too'); });
+  assert(s.b['18,0,18'] && s.b['4,1,5'].inf); assert.equal(R.respreadHay(s, r).length, 0, 'only once');
+  var e = kid(); put(e, 'H', 9, 0, 9); assert.equal(R.respreadHay(e, r).length, 0); assert(e.b['9,0,9'], 'no walls: left alone');
+});
+test('28 Dec 2026: weak blocks side by side on one wall spread along the walls, and a closed home stays closed', function () {
+  var s = kid(), r = rng(3); walls(s, 'S', true); put(s, 'D', DOOR[0], 0, DOOR[1]);
+  [4, 5, 6, 7, 8, 9].forEach(function (z) { put(s, 'H', 4, 2, z); });
+  var pairs = function () { var h = Object.keys(s.b).filter(function (k) { return s.b[k].t === 'H'; }).map(R.un), n = 0; h.forEach(function (a, i) { h.slice(i + 1).forEach(function (b) { if (Math.abs(a[0] - b[0]) <= 1 && Math.abs(a[2] - b[2]) <= 1) n++; }); }); return n; };
+  assert.equal(pairs(), 5); R.respreadHay(s, r); assert(pairs() <= 1, 'spread out: ' + pairs()); assert.equal(Object.keys(s.b).filter(function (k) { return s.b[k].t === 'H'; }).length, 6);
+  var c = kid(); home(c); c.b['4,1,5'].t = 'H'; delete c.b['4,2,5']; put(c, 'H', 4, 2, 5); put(c, 'H', 5, 3, 5); var hn = function () { var h = R.house(c); return !!(h.room && h.room.home); }; assert(hn()); R.respreadHay(c, r); assert(hn(), 'still a home');
+});
+test('28 Dec 2026: each building visit has its own minutes', function () {
+  var s = kid(), was = C.buildSecs; try {
+    assert.equal(R.startVisit(s, 'a-1', 3), 180); for (var i = 0; i < 20; i++) R.spendBuild(s, 10); assert.equal(R.buildLeft(s), 0);
+    assert.equal(R.startVisit(s, 'a-1', 3), 0, 'the same visit does not start again'); assert.equal(R.startVisit(s, 'a-2', 5), 300, 'the next visit does');
+  } finally { C.buildSecs = was; }
 });
 test('plans: bought with gold, silver and gems, put on the plot, and finished by filling the outline', function () {
   var s = kid(); assert.equal(R.buyPlan(s, 'cottage').why, 'cost'); s.tray.S = 6;
@@ -523,9 +555,9 @@ test('treasure stones (giving): game gift 1, real-life 2; a rebuild pack brings 
 });
 
 /* ---------- hay ---------- */
-test('hay lands on the lowest wall still going up, never on a door or window', function () {
+test('hay lands on a wall (two high or more), never on a door or window', function () {
   var s = kid(); put(s, 'S', 4, 0, 4); put(s, 'S', 4, 1, 4); put(s, 'S', 5, 0, 4); put(s, 'W', 6, 0, 4); put(s, 'D', 7, 0, 4);
-  var k = R.landHay(s, 1, rng(9))[0]; assert.equal(k, '5,1,4');
+  var k = R.landHay(s, 1, rng(9))[0]; assert.equal(k, '4,2,4');
   var s2 = kid(); var k2 = R.landHay(s2, 1, rng(1))[0]; var p = R.un(k2);
   assert.equal(p[1], 0); assert.equal(R.ground(s2, p[0], p[2]), 'rock', 'with nothing built it lands on the bare rock');
 });

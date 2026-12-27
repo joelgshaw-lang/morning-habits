@@ -98,7 +98,7 @@ Plans and reviews: `docs/review-round3.md` (latest review and what's next), `doc
 - **⭐ Extra jobs:** a child taps ⭐ (or a job icon during the day), picks the job they did and claims it. A grown-up confirms it with the PIN, straight away or later in the portal, and the coins fly in. Up to 🪙 20 a day each.
 - **🌙 Nights have two parts:** after-dinner house jobs (allocated per child in the portal, timed by **Start night chores**), then bedtime (tidy room, pack bag, bath, pyjamas, teeth, toilet, in bed).
 - **🙏 Breath prayers:** hold 🙏 in a child's column for one guided breath, up to 3 a day. No reward.
-- **🐔 Farm:** opens from a child's column with **their own 4-digit code**, **three times a day for 3 minutes** (at least an hour apart, and the third only from 12:30 pm, after lunch), once their routine is done (during the day: once the morning or an extra job is done). **At night**, finishing the after-dinner chores shows a big **🎉 Night chores done! Open my farm · 3 min** button: one extra visit before bedtime that doesn't use up the daytime visits. Each column also shows a tally of their animals and "🎯 N more → next thing to buy".
+- **🐔 Farm:** opens from a child's column with **their own 4-digit code**, **twice a day for 3 minutes** (grown-ups change the number and minutes in ⚙️ Settings → ⏳ Visits; at least an hour apart, and the last only from 12:30 pm, after lunch), once their routine is done (during the day: once the morning or an extra job is done). **At night**, finishing the after-dinner chores shows a big **🎉 Night chores done! Open my farm · 3 min** button: one extra visit before bedtime that doesn't use up the daytime visits. Each column also shows a tally of their animals and "🎯 N more → next thing to buy".
 - **👨‍👩‍👧 Grown-ups (PIN, 18 Nov 2026):** opens on a big card for each child (coins, jobs waiting to check, times asked today). Tap a child for their page: 🐔 Open farm (no time limit, doesn't use their visits), jobs they say they did, give or take coins, tick a job, and their fruit. **⚙️ Settings** holds the rest: night jobs, morning jobs, extra jobs, voice, and App (update now, give farm set-up again, Build on the Rock try-out).
 - **🔔 Reminders (grown-ups):** tap 🔔 on the board, enter the grown-up PIN, and tap **Remind** when you had to remind a child: −🪙 1 each. A morning or night routine done with no reminders earns +🪙 2.
 - Tap your card on **Who are you?** It's the home screen all day. Each card shows the egg.
@@ -117,6 +117,8 @@ Plans and reviews: `docs/review-round3.md` (latest review and what's next), `doc
 
 ## Farm: jobs stay essential
 
+- **🏗️ Build more (28 Dec 2026, v98):** the child's own Build on the Rock visits on the board: two a day, 3 minutes each, with the farm's rules (jobs done, own code, an hour apart, last one after lunch). The 1-minute morning building uses no visit.
+- **🏷️ Sell a building (28 Dec 2026, v98):** farm shop. Pays back 20% of the coins, no stars; "are you sure?", hold to sell, 10 seconds to bring it back. Farm stages never go down.
 - **⭐ Job stars:** 1 for every job done. Big farm things cost coins *and* stars, so selling alone can't buy them.
 - **Animals work when you work:** the farm only makes eggs, wool, milk, apples and honey on days a routine (or 2 extra jobs) is done.
 

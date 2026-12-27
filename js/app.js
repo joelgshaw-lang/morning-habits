@@ -1,6 +1,6 @@
 import { openDB, kvGet, kvSet, dayGet, dayPut, dayDelete, dayAll } from './db.js';
 import * as clock from './clock.js';
-import { DEFAULT_SETTINGS, GROWN_PIN, BREATHS_PER_DAY, BREATH_MS } from './config.js';
+import { DEFAULT_SETTINGS, NEW_JOBS, GROWN_PIN, BREATHS_PER_DAY, BREATH_MS } from './config.js';
 import { summarize, startOffer, startCoins, fmtMinutes, nightFinishedAt, morningStart, houseJobsFor, planFor, COINS, EXTRAS_DAY_CAP, startByMs, bedtimeBonus, practiceMs } from './family.js';
 import { createPortal } from './portal.js';
 import { markFresh, onlineWaiting, startAutoSave } from './backup.js';
@@ -21,10 +21,10 @@ const ALL_DONE_HOME_MS = 12000;   // ...or 12s after finishing everything
 const HOLD_MS = 800;              // press-and-hold to tick a habit, so exploring taps don't count
 const UNDO_MS = 8000;
 const FOCUS_HOME_MS = 9000;      // after a tick, the board resets soon so kids go and do the next job
-const SESSION_MS = 3 * 60 * 1000;   // farm time per visit
-const FARM_VISITS_PER_DAY = 3;      // 26 Nov 2026 (Joel): three farm visits a day on their own (was 2), spread out
-const FARM_GAP_MS = 60 * 60000;     // 26 Nov 2026 (Joel, "spread out"): each visit is at least an hour after the last one started (was 30 min)
-const FARM_LUNCH = [12, 30];        // 26 Nov 2026 (Joel, "1 after lunch"): the last visit of the day only opens from 12:30 pm
+// 28 Dec 2026 (Joel): visits a day and minutes are settings now (state.settings.visits, Grown-ups → Settings → ⏳ Visits).
+// The same two rules spread out the farm visits and the building visits, each counted on its own:
+const VISIT_GAP_MS = 60 * 60000;    // 26 Nov 2026 (Joel, "spread out"): each visit is at least an hour after the last one started
+const VISIT_LUNCH = [12, 30];       // 26 Nov 2026 (Joel, "1 after lunch"): with 2 or more visits, the last one only opens from 12:30 pm
 const COIN_SHOW_MS = 8000;          // a child's coins show on the board for a few seconds after they earn, then hide again
 const PRAISE = ['Great job!', 'Awesome!', 'You did it!', 'Super star!', 'Way to go!', 'Nice work!', 'Brilliant!', 'Keep it up!', 'Fantastic!', 'Well done!'];
 
@@ -235,7 +235,32 @@ async function rockTouch(id, late) {
   openRockNow(id, { touch: 1, late: !!late });
 }
 // After 3pm the child makes tomorrow's plan first (grow.js), then builds.
-function openRock(id) { grow.beforeRock(id, () => openRockNow(id)); }
+// A grown-up opening it (PIN) gets the full minutes each time and never uses up a child's visit, the same as the farm.
+function openRock(id) { grow.beforeRock(id, () => openRockNow(id, { visit: `grown-${Date.now()}` })); }
+// 🏗️ 28 Dec 2026 (Joel: "the default is that they get two Build on the Rock visits and two farm visits"): a child opens their own
+// building from the board, with the farm's rules: jobs done first, their own code, an hour apart, the last visit after lunch.
+// The 1-minute morning building is separate and never uses up a visit.
+async function rockVisit(id) {
+  if (gamesOff(id)) return;
+  unlockAudio();
+  const k = kid(id), say = (t) => { if (readAloudOn(id)) speak(t, true); };
+  if (farmLocked(k, state.days[id])) { say(`Finish your jobs first, ${k.name}, then you can build.`); return toast('🔒 Finish your jobs first, then you can build.'); }
+  if (rockLeft(id) <= 0) { say(`That's your building visits for today, ${k.name}. Build again tomorrow!`); return toast('🌙 No more building visits today. Build again tomorrow!'); }
+  if (rockWaitMin(id) > 0) {
+    const when = rockWaitText(id);
+    say(when === 'after lunch' ? `Your last building visit is after lunch, ${k.name}.` : `You can build again ${when}, ${k.name}.`);
+    return toast(when === 'after lunch' ? '🥪 Your last building visit is after lunch.' : `⏳ Build again ${when}.`);
+  }
+  if (!(await askKidCode(id, 'to open your building'))) return;
+  grow.beforeRock(id, async () => {
+    const d = state.days[id];
+    if (state.rockOpen || rockLeft(id) <= 0) return;
+    d.rockVisits = (d.rockVisits || 0) + 1;
+    d.lastRockAt = clock.now().toISOString();
+    await dayPut(d);
+    openRockNow(id, { visit: `${todayKey()}-${d.rockVisits}` });
+  });
+}
 function openRockNow(id, opt = {}) {
   const k = kid(id);
   state.rockTest = false;
@@ -252,6 +277,7 @@ function openRockNow(id, opt = {}) {
   // (9 Dec 2026) the builder in Rock World is dressed as the child's own farmer from the Town Square
   try { const me = farm.farmOf(id)?.me; if (me) q.set('me', JSON.stringify({ skin: me.skin, hair: me.hair, hairColor: me.hairColor, outfit: me.outfit, hat: me.hat })); } catch (_) { /* no farmer yet */ }   // (9 Dec 2026) the grown-ups switched the "what they mean" key off
   if (opt.touch) q.set('touch', '1');   // (26 Nov 2026, round 1) the 1-minute morning touch
+  if (opt.visit) { q.set('visit', opt.visit); q.set('mins', String(visitRules().rockMin)); if (rockLeft(id) > 0) q.set('more', '1'); }   // (28 Dec 2026) minutes in each visit
   if (opt.late) q.set('late', '1');   // (26 Nov 2026, round 2) "Your morning pieces" after school
   // (26 Nov 2026, round 2) the heart goal first: today's fruit and its small "I will" from the plan (grow.js)
   try { const plan = grow.goalToday(id), f = plan && fruitById(plan.fruit); if (f) { q.set('fruit', f.name); if (f.practice) q.set('will', f.practice); } } catch (_) { /* no plan today */ }
@@ -309,39 +335,44 @@ const dinnerToday = () => state.dinners[todayKey()];
 
 // ---------- farm codes and farm time ----------
 // Chores need no sign-in: the family board shows everyone. A child's own 4-digit code opens their farm
-// (where coins get spent) once their routine is done: three times a day (an hour apart, the last one after lunch), 3 minutes each.
+// (where coins get spent) once their routine is done: two visits a day of 3 minutes unless a grown-up changes it (an hour apart, the last one after lunch).
 // A grown-up can open anyone's farm any time from the Grown-ups portal.
 
 const readJSON = (key, fallback) => { try { return JSON.parse(localStorage.getItem(key)) || fallback; } catch { return fallback; } };
 const writeJSON = (key, val) => { try { localStorage.setItem(key, JSON.stringify(val)); } catch {} };
 const sessions = readJSON('sessions', {});
 const nowMs = () => clock.now().getTime();
-const visitsLeft = (id) => { const f = farm.farmOf(id); return FARM_VISITS_PER_DAY - (f.visitDay === todayKey() ? f.visits || 0 : 0); };
-// Minutes until the next farm visit may start (0 = now).
-// True when the next visit is the last one of the day and it is still before lunch.
-const farmWaitLunch = (id) => {
-  if (visitsLeft(id) !== 1) return false;
-  const now = clock.now(), lunch = new Date(now);
-  lunch.setHours(FARM_LUNCH[0], FARM_LUNCH[1], 0, 0);
-  return now < lunch;
+const visitRules = () => ({ ...DEFAULT_SETTINGS.visits, ...(state.settings?.visits || {}) });
+const sessionMs = () => visitRules().farmMin * 60000;   // farm time per visit
+// One set of rules for both kinds of visit. v: { max, left, last } (visits a day, visits left today, when the last one started).
+const farmVisits = (id) => { const f = farm.farmOf(id), max = visitRules().farm, today = f.visitDay === todayKey(); return { max, left: Math.max(0, max - (today ? f.visits || 0 : 0)), last: today ? f.lastVisitAt : null }; };
+const rockVisits = (id) => { const d = state.days[id], max = visitRules().rock; return { max, left: Math.max(0, max - (d?.rockVisits || 0)), last: d?.lastRockAt }; };
+const lunchAt = () => { const l = new Date(clock.now()); l.setHours(VISIT_LUNCH[0], VISIT_LUNCH[1], 0, 0); return l; };
+// True when the next visit is the last one of the day and it is still before lunch. (A child with only one visit a day may use it any time.)
+const waitLunch = (v) => v.max > 1 && v.left === 1 && clock.now() < lunchAt();
+// Minutes until the next visit may start (0 = now).
+const waitMin = (v) => {
+  let opens = v.last ? Date.parse(v.last) + VISIT_GAP_MS : 0;
+  if (waitLunch(v)) opens = Math.max(opens, lunchAt().getTime());
+  return Math.max(0, Math.ceil((opens - nowMs()) / 60000));
 };
-const farmWaitMin = (id) => {
-  const f = farm.farmOf(id);
-  const now = clock.now();
-  let opens = f.visitDay === todayKey() && f.lastVisitAt ? Date.parse(f.lastVisitAt) + FARM_GAP_MS : 0;
-  if (farmWaitLunch(id)) { const lunch = new Date(now); lunch.setHours(FARM_LUNCH[0], FARM_LUNCH[1], 0, 0); opens = Math.max(opens, lunch.getTime()); }
-  return Math.max(0, Math.ceil((opens - now.getTime()) / 60000));
-};
-// What the farm button says while it waits: "after lunch" for the last visit, otherwise minutes (or hours and minutes).
-const farmWaitText = (id) => {
-  const m = farmWaitMin(id);
+// What the button says while it waits: "after lunch" for the last visit, otherwise minutes (or hours and minutes).
+const waitText = (v) => {
+  const m = waitMin(v);
   if (!m) return '';
-  if (farmWaitLunch(id) && m > 60) return 'after lunch';
+  if (waitLunch(v) && m > 60) return 'after lunch';
   return m >= 60 ? `in ${Math.floor(m / 60)} hr ${m % 60 ? `${m % 60} min` : ''}`.trim() : `in ${m} min`;
 };
-const sessionLeft = (id) => Math.max(0, SESSION_MS - (sessions[id]?.used || 0));
+const visitsLeft = (id) => farmVisits(id).left;
+const farmWaitLunch = (id) => waitLunch(farmVisits(id));
+const farmWaitMin = (id) => waitMin(farmVisits(id));
+const farmWaitText = (id) => waitText(farmVisits(id));
+const rockLeft = (id) => rockVisits(id).left;
+const rockWaitMin = (id) => waitMin(rockVisits(id));
+const rockWaitText = (id) => waitText(rockVisits(id));
+const sessionLeft = (id) => Math.max(0, sessionMs() - (sessions[id]?.used || 0));
 const sessionText = () => (sessionPaused() ? '⏸ Paused' : `${state.farmByGrown ? '👨‍👩‍👧 ' : ''}⏳ ${clock.fmtDuration(sessionLeft(state.farmKid))}`);
-// Farm time doesn't tick while praying. A farm a grown-up opened has 3 minutes too (18 Nov 2026).
+// Farm time doesn't tick while praying. A farm a grown-up opened has the same minutes (18 Nov 2026).
 const sessionPaused = () => !!state.prayer;
 
 function beginSession(id) {
@@ -364,8 +395,8 @@ function sessionTick() {
     chip.textContent = sessionText();
     chip.classList.toggle('low', sessionLeft(state.farmKid) <= 30000);
   }
-  if (s.used >= SESSION_MS) return timesUp();
-  if (!s.warned && SESSION_MS - s.used <= 30000) { s.warned = true; speak('30 seconds left.'); }
+  if (s.used >= sessionMs()) return timesUp();
+  if (!s.warned && sessionMs() - s.used <= 30000) { s.warned = true; speak('30 seconds left.'); }
 }
 
 function timesUp() {
@@ -401,7 +432,7 @@ async function grownUp(note, grace = false) {
 async function askKidCode(id, why = 'to open your farm') {
   const k = kid(id);
   const pins = readJSON('kidPins', {});
-  if (readAloudOn(id)) speak(pins[id] ? `Hi ${k.name}! Type your secret code to open your farm.` : `Hi ${k.name}! Make a secret code with 4 numbers.`, true);
+  if (readAloudOn(id)) speak(pins[id] ? `Hi ${k.name}! Type your secret code ${why}.` : `Hi ${k.name}! Make a secret code with 4 numbers.`, true);
   if (!pins[id]) {
     const code = await askPin({ title: `Make your secret code, ${esc(k.name)}`, note: `${k.avatar || ''} 4 numbers only you know`, color: k.color, create: true });
     if (!code) return false;
@@ -476,7 +507,7 @@ function enterFarm(k, grown) {
   state.kidId = id;
   state.day = state.days[id];
   state.autoHomeAt = 0;
-  speak(`${k.name}'s farm! You have 3 minutes.`);
+  speak(`${k.name}'s farm! You have ${visitRules().farmMin} minute${visitRules().farmMin === 1 ? '' : 's'}.`);
   renderKid();
   farm.opened(k);
 }
@@ -1116,6 +1147,11 @@ function columnHTML(k, d, r) {
     : left > 0
       ? `<button class="farm-open" data-action="open-farm">🐔 My farm <small>${farmWaitText(k.id) || `${left} left today`}</small></button>`
       : '<div class="farm-lock">🌙 Farm again tomorrow</div>';
+  // 🏗️ 28 Dec 2026: the child's own building visits, side by side with the farm (only once the jobs are done, like the farm)
+  const rv = rockVisits(k.id);
+  const rockBtn = gamesOff(k.id) || !rv.max || farmLocked(k, d) ? ''
+    : rv.left > 0 ? `<button class="farm-open rock-visit" data-action="rock-visit"><span>🏗️ Build more</span><small>${waitText(rv) || `${rv.left} left today`}</small></button>`
+      : '<div class="farm-lock rock-visit">🌙 Build again tomorrow</div>';
   // 🍓 Fruit time: only after this child's "Ready, set, go!" (it never blocks the start), with a free "Not today".
   // (At night the fruit question is part of "Going up!".)
   const fruitRow = r === 'morning' && !notStarted ? fruitTileHTML(k) : '';
@@ -1132,11 +1168,12 @@ function columnHTML(k, d, r) {
       <div class="col-main">${main}</div>
       ${fruitRow}
       ${r === 'extras' ? `<div class="col-farm-line">${farm.tallyHTML(k.id)}<span class="col-goal">${farm.goalText(k.id, coinsOf(k.id))}</span></div>` : ''}
+      ${rockBtn ? `<div class="col-play">${rockBtn}${farmBtn.replace('🐔 My farm', '<span>🐔 My farm</span>')}</div>` : ''}
       <div class="col-foot">
         <button class="star-btn" data-action="extras-sheet" aria-label="Extra jobs">⭐</button>
         ${prayedBtnHTML(d)}
         ${grow.btnHTML(k.id)}
-        ${farmBtn}
+        ${rockBtn ? '' : farmBtn}
       </div>
     </div>`;
 }
@@ -1256,6 +1293,7 @@ function tick() {
   if (!state.settings) return; // still starting up
   if (todayKey() !== state.renderedDay) {
     navigator.serviceWorker?.getRegistration().then((r) => r?.update()).catch(() => {});
+    addNewJobs();
     return render();
   }
   const bar = app.querySelector('.window-bar');
@@ -1630,7 +1668,7 @@ async function togglePractice(id, h) {
   if (defaultTab() !== 'morning') return toast(`${h.icon} ${h.name} is a morning job.`);
   const p = ((d.practice ||= {})[h.id] ||= { acc: 0, start: null });
   if (p.start) { p.acc += Date.now() - p.start; p.start = null; speakFor(id, `${h.name} paused.`); }
-  else { p.start = Date.now(); unlockAudio(); speakFor(id, `${h.name} timer started. ${h.minutes} minutes!`); }
+  else { p.start = Date.now(); unlockAudio(); speakFor(id, `${h.name} timer started. ${h.minutes} minutes! ${h.say || ''}`); if (h.say) toast(`${h.icon} ${esc(h.say)}`); }
   state.lastTouch = Date.now();
   await dayPut(d);
   updateWakeLock();
@@ -1987,6 +2025,7 @@ document.addEventListener('click', async (e) => {
   if (a.startsWith('farm-')) return farm.action(a, el);
   switch (a) {
     case 'open-farm': return openFarm(el.closest('[data-col]').dataset.col);
+    case 'rock-visit': return rockVisit(col?.dataset.col || state.kidId);
     case 'rock-touch': return rockTouch(col?.dataset.col || state.kidId);
     case 'rock-touch-late': return rockTouch(col?.dataset.col || state.kidId, true);   // (26 Nov 2026, round 2)
     case 'dinner': return dinnerFinished();
@@ -2098,6 +2137,24 @@ function migrate(s) {
   return s;
 }
 
+// 28 Dec 2026: put each new timed job (config.js NEW_JOBS) on the child's saved morning list, once. If the child has already started
+// today's jobs it waits for the next day, so a finished morning (and its streak) is never undone.
+async function addNewJobs() {
+  const s = state.settings, done = (s.newJobs ||= {});
+  let changed = false;
+  for (const [id, jobs] of Object.entries(NEW_JOBS)) {
+    const k = s.kids.find((x) => x.id === id);
+    if (!k || done[id]) continue;
+    const add = jobs.filter((j) => !k.habits.some((h) => h.id === j.id));
+    const d = add.length ? await dayGet(`${todayKey()}|${id}`) : null;
+    if (d && (d.startedAt || Object.keys(d.done || {}).length)) continue;
+    k.habits.push(...add.map((j) => structuredClone(j)));
+    done[id] = todayKey();
+    changed = true;
+  }
+  if (changed) await kvSet('settings', s);
+}
+
 async function init() {
   await openDB();
   const saved = await kvGet('settings');
@@ -2108,6 +2165,7 @@ async function init() {
   // child again in Grown-ups → Settings → App; a save brought back from before today is un-hidden again too.
   if (!state.settings.elianaBack) { state.settings.noGames = state.settings.noGames.filter((x) => x !== 'eliana'); state.settings.elianaBack = '2026-12-09'; }
   await kvSet('settings', state.settings);
+  await addNewJobs();
   state.prefs = (await kvGet('prefs')) || { readAloud: {} };
   await initFruit({ kids: state.settings.kids, dayStartHour: state.settings.dayStartHour, onChange: () => { if (!state.farmKid) renderKid(); } });
   // ?dev=0 turns dev mode off. ?dev=1 turns it on only after the grown-up PIN (asked once the board shows).

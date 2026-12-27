@@ -1,7 +1,7 @@
 import { animalArt as stickerArt, snakeArt as stickerSnake } from './farm-art.js';
 import * as W from './farm-world.js';
 import * as clock from './clock.js';
-import { createTown } from './town.js';
+import { createTown, STALL } from './town.js';
 import { farmerSVG } from './avatar.js';
 
 // The farm: coins from chores buy mystery eggs, feed, a fence, sheep, cows and buildings.
@@ -121,6 +121,12 @@ export const sellPrice = (a) => {
   if (sp) return Math.ceil((a.paid * sp.times) / 5) * 5;
   return a.paid > 0 ? Math.max(5, Math.floor((a.paid * SELL_SHARE) / 5) * 5) : SELL[a.type];
 };
+// 28 Dec 2026 (the kids, via Joel: "sell their structures and things like that as well ... significantly less than what they purchased
+// it for, maybe like 20%"): anything built on the farm, an extra garden bed or the market stall sells for 20% of its coins.
+// Job stars are not given back. 20% is always less than the price, so buying and selling never makes coins.
+// Not for sale: land, and the shears and milk bottles (small tools a farm can't run without).
+export const BUILD_SHARE = 0.2;
+export const buildingSellPrice = (price) => Math.max(1, Math.floor(price * BUILD_SHARE));
 // The little badge in front of a special animal's name (⭐ or ✨), or nothing.
 const badgeOf = (a) => (specialOf(a) ? `${specialOf(a).badge} ` : '');
 // What each egg costs, so a hatched animal knows what was paid for it.
@@ -140,6 +146,7 @@ function byeWords(type) {
 export const SHOP = [
   // Selling a grown animal: the child picks which one next. Only shows when they have a grown animal.
   { id: 'sell', sell: true, icon: '👋', name: 'Sell an animal', price: 0, level: 1, does: 'Choose a grown animal to go to a happy new farm, and get coins for it.' },
+  { id: 'sellbuild', sell: true, icon: '🏷️', name: 'Sell a building', price: 0, level: 1, does: 'Choose something you built. You get back 1 coin for every 5 it cost. Job stars do not come back.' },
   { id: 'egg', icon: '🥚', name: 'Mystery egg', price: 30, level: 1, does: "Hatch it to see what's inside! Usually a chicken… sometimes a duck, a lizard, a cheeky snake, a crocodile, a Komodo dragon… or, very rarely, a dinosaur! Every animal inside is ⭐ special (a few are ✨ very special): grown up, it sells for more than the egg cost!" },
   { id: 'repair', icon: '🪵', name: 'Fix the fence', price: 10, level: 1, does: 'Keeps the fox out for another week.' },
   { id: 'veg', icon: '🥕', name: 'Vegetable patch', price: 60, stars: 5, level: 1, building: true, does: 'Grows carrots and greens: 2 free feeds every day you feed your animals.' },
@@ -1423,6 +1430,10 @@ export function createFarm(ctx) {
       <button class="farm-btn" data-keep>Keep ${b.keep} 💛</button>`, (e) => {
       if (e.target.closest('[data-keep]') || e.target === el) { el.remove(); ctx.speak(`${b.Yours} ${b.is} staying!`, true); }
     });
+    holdToSell(el, () => sellAnimal(k, a));
+  }
+  // The hold-to-sell button (animals and buildings).
+  function holdToSell(el, sold) {
     // The green fills up while the finger stays down; lifting early empties it and nothing is sold.
     const btn = el.querySelector('[data-hold]'), fill = btn.querySelector('i');
     let timer = null;
@@ -1431,7 +1442,7 @@ export function createFarm(ctx) {
       if (timer) return;
       fill.style.transition = `width ${HOLD_MS}ms linear`;
       fill.style.width = '100%';
-      timer = setTimeout(() => { timer = null; el.remove(); sellAnimal(k, a); }, HOLD_MS);
+      timer = setTimeout(() => { timer = null; el.remove(); sold(); }, HOLD_MS);
     };
     const stop = () => {
       if (!timer) return;
@@ -1457,10 +1468,26 @@ export function createFarm(ctx) {
     SOUNDS.coins();
     ctx.renderKid();
     ctx.speak(`Goodbye, ${b.short}! ${price} coins. Changed your mind? Tap bring it back.`, true);
+    soldBox(`<div class="reveal-animal">👋</div>
+      <h2>${b.Yours} went to a happy new ${b.place}.</h2><p>+ 🪙 ${price}</p>`, bringBack);
+    function bringBack() {
+      const g = farmOf(k.id);
+      if (g.animals.some((x) => x.id === a.id)) return;
+      g.animals.splice(Math.min(at, g.animals.length), 0, a); // back in the same spot on the field
+      g.sold -= price;
+      save();
+      SOUNDS[KINDS[a.type].sound]();
+      ctx.renderKid();
+      ctx.speak(`${b.Yours} came back home!`, true);
+      ctx.toast(`${KINDS[a.type].icon} ${b.Yours} came back home!`);
+    }
+  }
+
+  // "Sold!", with a 10-second "Bring it back" (animals and buildings).
+  function soldBox(html, bringBack) {
     let left = UNDO_MS / 1000;
     const label = () => `↩️ Bring it back <small>${left}</small>`;
-    const el = overlay(`<div class="reveal-animal">👋</div>
-      <h2>${b.Yours} went to a happy new ${b.place}.</h2><p>+ 🪙 ${price}</p>
+    const el = overlay(`${html}
       <button class="farm-btn" data-undo>${label()}</button>
       <button class="farm-btn sell" data-done>OK</button>`, (e) => {
       if (e.target.closest('[data-undo]')) { finish(); bringBack(); }
@@ -1473,17 +1500,81 @@ export function createFarm(ctx) {
       if (b) b.innerHTML = label();
     }, 1000);
     function finish() { clearInterval(tick); el.remove(); }
-    function bringBack() {
-      const g = farmOf(k.id);
-      if (g.animals.some((x) => x.id === a.id)) return;
-      g.animals.splice(Math.min(at, g.animals.length), 0, a); // back in the same spot on the field
-      g.sold -= price;
-      save();
-      SOUNDS[KINDS[a.type].sound]();
-      ctx.renderKid();
-      ctx.speak(`${b.Yours} came back home!`, true);
-      ctx.toast(`${KINDS[a.type].icon} ${b.Yours} came back home!`);
+  }
+
+  // ---------- 🏷️ selling a building (28 Dec 2026): choose it, "are you sure?" and hold, then 10 seconds to bring it back ----------
+  // Farm stages (f.level) only ever go up, so selling never takes a stage or anything unlocked away.
+  // stop: why it can't be sold right now (something is built on it, a friend lives in it, or it needs fixing first).
+  function buildingsOf(f) {
+    const list = SHOP.filter((it) => it.building && !it.tool && f.built[it.id]).map((it) => {
+      const needs = SHOP.find((x) => x.building && x.needs === it.id && f.built[x.id]);
+      const lives = f.animals.find((a) => (it.home && a.type === it.home) || (it.id === 'rockpool' && KINDS[a.type].group === 'sea'));
+      const stop = needs ? `Sell the ${needs.name.toLowerCase()} first`
+        : lives ? `${KINDS[lives.type].who} ${KINDS[lives.type].plural ? 'live' : 'lives'} here`
+          : (f.trouble || []).some((t) => t.hit === it.id) ? 'Fix it first' : '';
+      return { id: it.id, icon: it.icon, name: it.name, price: it.price, img: W.pieceImg(it.id), stop,
+        take: () => { delete f.built[it.id]; const days = f.fenceDays; if (it.id === 'strong') f.fenceDays = Math.min(days, FENCE_DAYS);
+          return () => { f.built[it.id] = true; if (it.id === 'strong') f.fenceDays = days; }; } };
+    });
+    // Garden beds: the first one was free, so one bed always stays. Only an empty bed can go.
+    const beds = f.world?.beds || [];
+    if (beds.length > 1) {
+      const bed = beds.filter((b) => !b.crop).pop();
+      list.push({ id: 'bed', icon: '🟫', name: 'Garden bed', price: W.BED.price, img: W.pieceImg('bed'), stop: bed ? '' : 'Pick your crops first',
+        take: () => { const at = beds.indexOf(bed); beds.splice(at, 1); return () => { beds.splice(Math.min(at, beds.length), 0, bed); }; } });
     }
+    if (f.stall) list.push({ id: 'stall', icon: '🧺', name: 'Market stall', price: STALL.price, img: 'farm-art/t-stall.webp', stop: '',
+      take: () => { f.stall = false; return () => { f.stall = true; }; } });
+    return list;
+  }
+  const buildingPic = (b) => (b.img ? `<img class="sell-pic" src="${b.img}" alt="">` : `<span class="sell-pic">${b.icon}</span>`);
+
+  function buildingPicker(k) {
+    const list = buildingsOf(farmOf(k.id));
+    if (!list.length) return;
+    ctx.speak('Which one do you want to sell? Tap one.', true);
+    const el = overlay(`<h2>Sell which one?</h2><p>You get back 🪙 1 for every 🪙 5 it cost.</p>
+      <div class="pals sell-list">${list.map((b) => `
+        <button class="pal${b.stop ? ' stop' : ''}" data-pick="${b.id}">${buildingPic(b)}<b>${esc(b.name)}</b><small>${b.stop ? `🔒 ${esc(b.stop)}` : `+ 🪙 ${buildingSellPrice(b.price)}`}</small></button>`).join('')}</div>
+      <button class="farm-btn" data-close>Keep them all 💛</button>`, (e) => {
+      if (e.target.closest('[data-close]') || e.target === el) return el.remove();
+      const p = e.target.closest('[data-pick]'), b = p && buildingsOf(farmOf(k.id)).find((x) => x.id === p.dataset.pick);
+      if (!b) return;
+      if (b.stop) return ctx.speak(`${b.name}. ${b.stop}.`, true);
+      el.remove();
+      sureToSell(k, b);
+    });
+  }
+  function sureToSell(k, b) {
+    const get = buildingSellPrice(b.price), name = b.name.toLowerCase();
+    ctx.speak(`Are you sure you want to sell your ${name}? It cost ${b.price} coins. You only get ${get} back. Hold the button to sell.`, true);
+    const el = overlay(`<div class="reveal-animal">${buildingPic(b)}</div>
+      <h2>Are you sure you want to sell your ${esc(name)}?</h2>
+      <p>It cost 🪙 ${b.price}. You only get 🪙 ${get} back, and no ⭐ job stars.</p>
+      <button class="farm-btn sell" data-hold style="position:relative;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none">
+        <i style="position:absolute;inset:0 auto 0 0;width:0;background:#4ade80"></i><span style="position:relative">Hold to sell 🏷️</span></button>
+      <button class="farm-btn" data-keep>Keep it 💛</button>`, (e) => {
+      if (e.target.closest('[data-keep]') || e.target === el) { el.remove(); ctx.speak(`Your ${name} is staying!`, true); }
+    });
+    holdToSell(el, () => sellBuilding(k, b.id));
+  }
+  function sellBuilding(k, id) {
+    const f = farmOf(k.id), b = buildingsOf(f).find((x) => x.id === id);
+    if (!b || b.stop) return;
+    const get = buildingSellPrice(b.price), name = b.name.toLowerCase();
+    const putBack = b.take();
+    f.sold += get;
+    save();
+    SOUNDS.coins();
+    ctx.renderKid();
+    ctx.speak(`You sold your ${name} for ${get} coins. Changed your mind? Tap bring it back.`, true);
+    soldBox(`<div class="reveal-animal">${buildingPic(b)}</div><h2>You sold your ${esc(name)}.</h2><p>+ 🪙 ${get}</p>`, () => {
+      putBack();
+      f.sold -= get;
+      save();
+      ctx.renderKid();
+      ctx.speak(`Your ${name} is back!`, true);
+    });
   }
 
   function hatchEgg(k) {
@@ -1569,7 +1660,7 @@ export function createFarm(ctx) {
           const allHatched = it.egg && !needs && !missingOf(f, it.egg).length;
           const noDuck = it.needsDuck && !f.animals.some((a) => a.type === 'duck');
           if (it.sell) {
-            if (!sellableOf(f).length) return '';
+            if (!(it.id === 'sellbuild' ? buildingsOf(f) : sellableOf(f)).length) return '';
             return `<div class="shop-item"><span class="shop-icon">${it.icon}</span><div><b>${it.name}</b><small>${it.does}</small></div>
               <button class="farm-btn small sellhen" data-buy="${it.id}">Choose one</button></div>`;
           }
@@ -1629,7 +1720,7 @@ export function createFarm(ctx) {
     const f = farmOf(k.id);
     const it = SHOP.find((x) => x.id === id);
     if (!it || f.level < it.level) return;
-    if (it.sell) return sellPicker(k);
+    if (it.sell) return id === 'sellbuild' ? buildingPicker(k) : sellPicker(k);
     if (it.needs && !f.built[it.needs]) return;
     if (it.painted && !painted()) return;
     if (it.land && (W.layout(f, KINDS).w.land || 0) !== it.land - 1) return; // one land at a time, never twice

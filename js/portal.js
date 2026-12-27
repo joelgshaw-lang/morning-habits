@@ -1,4 +1,4 @@
-import { GROWN_MINUTES, GROWN_PIN } from './config.js';
+import { DEFAULT_SETTINGS, GROWN_MINUTES, GROWN_PIN } from './config.js';
 import { askPin, grownPinOk, setGrownPin, grownPinChanged } from './pinpad.js';
 import { voiceSettings, saveVoiceSettings, englishVoices, utterance, onVoicesReady } from './voice.js';
 import { fruitPortalHTML } from './fruit.js';
@@ -19,7 +19,7 @@ const MORNING_IDEAS = [
   { name: 'Get dressed', icon: '👕' }, { name: 'Brush teeth', icon: '🪥' }, { name: 'Eat breakfast', icon: '🥣' },
   { name: 'Feed the pet', icon: '🐶' }, { name: 'Read', icon: '📚' }, { name: 'Pack lunch', icon: '🍎' },
 ];
-const TABS = [['night', '🌙 Night jobs'], ['morning', '☀️ Morning jobs'], ['extras', '⭐ Extra jobs'], ['voice', '🔊 Voice'], ['app', '🔄 App']];
+const TABS = [['night', '🌙 Night jobs'], ['morning', '☀️ Morning jobs'], ['extras', '⭐ Extra jobs'], ['visits', '⏳ Visits'], ['voice', '🔊 Voice'], ['app', '🔄 App']];
 
 export function createPortal(ctx) {
   const { state, esc } = ctx;
@@ -282,6 +282,20 @@ export function createPortal(ctx) {
       <h3>Add a helpful job</h3>${addForm('extra')}`;
   }
 
+  // ⏳ 28 Dec 2026 (Joel: "a setting where the parents can change the number of visits that they have per day and then amount of time")
+  const VISIT_ROWS = [
+    ['farm', '🐔', 'Farm visits a day', 0, 6], ['farmMin', '⏱️', 'Minutes in each farm visit', 1, 15],
+    ['rock', '🏗️', 'Build on the Rock visits a day', 0, 6], ['rockMin', '⏱️', 'Minutes in each building visit', 1, 15],
+  ];
+  const visitSet = () => ({ ...DEFAULT_SETTINGS.visits, ...(state.settings.visits || {}) });
+  function visitsTab() {
+    const v = visitSet();
+    return `<p>For every child. A visit opens once their jobs are done.</p>
+      ${VISIT_ROWS.map(([id, icon, name, lo, hi]) => `<div class="job-row-edit"><span class="ji">${icon}</span><b>${name}</b>
+        <span class="stepper"><button data-visit="${id}" data-by="-1" ${v[id] <= lo ? 'disabled' : ''} aria-label="Fewer">−</button><b>${v[id]}</b><button data-visit="${id}" data-by="1" ${v[id] >= hi ? 'disabled' : ''} aria-label="More">+</button></span></div>`).join('')}
+      <p class="pf-note">Visits are at least an hour apart, and the last one opens after lunch (12:30 pm). With only one visit a day, it can be any time. The 1-minute morning building is extra and does not use up a visit. Opening the farm or building from here does not use one up either.</p>`;
+  }
+
   // 💾 Family backup (4 Dec 2026): deleting the app from the home screen deletes everything in it, so save a file to Files.
   // ☁️ Online saves: once the restore code is right, the list shows here (newest first) to pick one.
   let online = null;   // { code, saves }
@@ -377,7 +391,7 @@ export function createPortal(ctx) {
 
   function draw() {
     const body = view === 'kid' ? kidView() : view === 'settings'
-      ? { night: nightTab, morning: morningTab, extras: extrasTab, voice: voiceTab, app: appTab }[tab]() : homeView();
+      ? { night: nightTab, morning: morningTab, extras: extrasTab, visits: visitsTab, voice: voiceTab, app: appTab }[tab]() : homeView();
     const left = view === 'home' ? '<h2>👨‍👩‍👧 Grown-ups</h2>' : '<button class="farm-btn small gk-back" data-home>← All children</button>';
     const html = `<div class="farm-sheet portal">
       <div class="portal-head">${left}<span class="portal-time" title="Grown-up time left">🔒 ${GROWN_MINUTES}:00</span>
@@ -495,6 +509,13 @@ export function createPortal(ctx) {
       const [h, m] = (state.settings.startBy || '07:15').split(':').map(Number);
       const mins = Math.max(360, Math.min(540, h * 60 + m + Number(ds.startBy)));
       state.settings.startBy = `${String(Math.floor(mins / 60)).padStart(2, '0')}:${String(mins % 60).padStart(2, '0')}`;
+      saveSettings();
+      return draw();
+    }
+    if (ds.visit) {
+      const row = VISIT_ROWS.find((r) => r[0] === ds.visit), v = visitSet();
+      v[ds.visit] = Math.max(row[3], Math.min(row[4], v[ds.visit] + Number(ds.by)));
+      state.settings.visits = v;
       saveSettings();
       return draw();
     }
