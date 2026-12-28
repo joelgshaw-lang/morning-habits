@@ -1494,3 +1494,10 @@ button.w2-it { pointer-events: auto; cursor: pointer; }
 .col-play > * { flex: 1; min-width: 0; min-height: 62px; border-radius: 16px; flex-direction: column; gap: 0; font-size: 19px; line-height: 1.2; }
 .col-play > .farm-lock { font-size: 15px; }
 .farm-open.rock-visit { background: #fef3c7; }
+
+/* 28 Dec 2026: iPad held upright. The children are stacked and the page scrolls, so the job card keeps its full height (it was squashed flat). */
+@media (max-width: 900px), (orientation: portrait) {
+  .col-main { flex: none; overflow: visible; }
+  .col .tile.next-tile { flex: 1 0 auto; min-height: 250px; }
+  .col .go-btn.col-go { flex: 1 0 auto; height: auto; min-height: 240px; }
+}

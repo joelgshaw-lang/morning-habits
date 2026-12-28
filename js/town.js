@@ -462,7 +462,7 @@ export function createTown(api) {
       f.wishDay = today();
       const decor = ['🌻', '🌷', '🎃', '🪁', '🌳', '🍄'].filter((d) => !f.decor.includes(d));
       if (decor.length && Math.random() < 0.25) { const d = decor[Math.floor(Math.random() * decor.length)]; f.decor.push(d); ctx.toast(`⛲ Splash! A surprise for your farm: a ${d}!`); ctx.speak('Splash! A surprise! Something pretty for your farm!', true); }
-      else { f.sold += 2; ctx.toast('⛲ Splash! A lucky 🪙 2!'); ctx.speak('Splash! You found 2 lucky coins!', true); }
+      else { f.sold += 2; ctx.toast('⛲ Splash! You found 🪙 2!'); ctx.speak('Splash! You found 2 coins!', true); }
       save(); sound('coins'); ctx.renderKid();
       return;
     }

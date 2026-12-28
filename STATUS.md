@@ -1,5 +1,12 @@
 # Morning Habits app: status
 
+Updated 28 Dec 2026 (app v100, pushed 28 Dec after Joel's "Yes, go live"; Joel to check on the iPad).
+
+### 📱 Upright iPad and the fountain's words (28 Dec 2026, v100)
+- **Upright:** the job card was squashed flat; it now keeps its full height and the page scrolls (last block of styles.css). Checked morning, afternoon and night upright, and the morning board sideways.
+- **Fountain:** says "Splash! You found 2 coins!" ("lucky" is gone from the app). Same 2 coins or small surprise. Words not seen on screen.
+- **Not tried:** the real iPad.
+
 Updated 28 Dec 2026 (app v99, pushed 28 Dec after Joel's "Yes, go live"; Joel to check on the iPad).
 
 ### 🚦 No hard start time for Judah (28 Dec 2026, v99)
@@ -17,7 +24,7 @@ Updated 28 Dec 2026 (app v98, pushed 28 Dec after Joel's "Yes, go live"; Joel to
 - **Wood and chaff:** land on top of the walls, spread out; old piles spread once (`landHay`, `respreadHay`). Fires now knock down fewer blocks than before. Files ?v=37.
 - **Tested** in a copy with a pretend family at iPad size; 84 rules tests pass. **Not tried:** the real iPad.
 - **Waiting on Joel:** which later ideas to build (bigger island, child-built bridges, new Bible worlds, weekly or family challenge).
-- **Found, not fixed:** iPad upright squashes the job card (already in v97); the Town fountain says "lucky coins" (js/town.js).
+- **Found here, fixed in v100:** the squashed upright job card and the fountain's "lucky coins".
 
 Updated 21 Dec 2026 (app v97 LIVE, pushed 21 Dec, commit 526a322; Joel to check on the iPad): a calf from Barnyard, and the Craft (🪚 Make) button back in Rock World. Before that, v96 (below).
 
