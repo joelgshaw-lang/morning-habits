@@ -5,6 +5,7 @@ var R = require('./world-rules.js');
 var C = R.CONFIG, key = R.key;
 var passed = 0;
 C.practiceFirstFire = false;   // the practice fire has its own test
+var LAND = C.land; C.land = [];   // new land has its own tests at the end
 C.rock.start = 12;   // the older tests below were written for a rock that starts 2 in from every edge (x and z 2 to 25)
 function test(name, fn) {
   try { fn(); passed++; console.log('ok   ' + name); }
@@ -758,5 +759,43 @@ test('9 Dec 2026: gentle, normal or strong sand and rock per child', function ()
   R.setPull(s, 'normal'); assert.equal(s.rockPts, 300); assert.equal(R.CONFIG.rock.per, 120);
   R.setPull(s, 'nonsense'); assert.equal(R.CONFIG.rock.per, 120, 'anything else is normal');
 });
+
+function landKid(age, land) { var s = kid(age || 8); s.land = land || 0; s.rockPts = (C.rock.max + s.land - C.rock.start) * C.rock.per; return s; }
+function withLand(fn) { return function () { C.land = LAND; C.rock.start = 9; try { fn(); } finally { C.land = []; C.rock.start = 12; } }; }
+test('28 Dec 2026: the island grows when the rock is full size, and nothing built moves', withLand(function () {
+  var s = kid(8), c = C.plot >> 1; s.tray.G = 9;
+  R.place(s, 'G', c, 0, c); assert.equal(R.landOf(s), 0, 'a small rock opens nothing'); assert.equal(R.onPlot(s, -1, 5), null);
+  s.rockPts = (C.rock.max - C.rock.start) * C.rock.per - 1;
+  var before = JSON.stringify(s.b), r = R.place(s, 'G', c + 1, 0, c); assert.deepEqual(kinds(r.events).filter(function (k) { return /Grew/.test(k); }), ['rockGrew', 'landGrew']);
+  assert.equal(R.landOf(s), 4); Object.keys(JSON.parse(before)).forEach(function (k) { assert(s.b[k], 'still there: ' + k); });
+  [[-4, -4], [-4, 31], [27, -4], [27, 31]].forEach(function (q) { assert.equal(R.ground(s, q[0], q[1]), 'sand', q.join()); });
+  [[-5, 5], [5, -5], [5, 32], [28, 5], [28, -2]].forEach(function (q) { assert.equal(R.onPlot(s, q[0], q[1]), null, q.join()); });
+  assert.equal(R.onPlot(s, 28, c), s.unlocked ? 'bridge' : null, 'the bridge stays put');
+}));
+test('28 Dec 2026: a child already at full size gets the land with the next good block; a second step follows; then it stops', withLand(function () {
+  var s = landKid(8, 0), c = C.plot >> 1; s.rockPts += C.rock.spare; s.tray.S = 9; assert.equal(R.summary(s).toGrow, 1); assert(R.summary(s).toLand);
+  assert.deepEqual(kinds(R.place(s, 'S', c, 0, c).events).filter(function (k) { return /Grew/.test(k); }), ['landGrew']); assert.equal(s.land, 4);
+  R.place(s, 'S', c, 1, c); assert.equal(s.land, 4, 'one step at a time');
+  s.rockPts = (16 - C.rock.start) * C.rock.per - 1; R.place(s, 'S', c, 2, c); assert.equal(s.land, 8);
+  s.rockPts = (20 - C.rock.start) * C.rock.per - 1; R.place(s, 'S', c, 3, c); assert.equal(s.land, 8); assert.equal(R.rockHalf(s), 20); assert.equal(R.summary(s).toGrow, null); assert.equal(R.summary(s).toLand, false);
+  var b = R.bounds(s), n = 0, sand = 0; for (var x = b.x0; x < b.x1; x++) for (var z = b.z0; z < b.z1; z++) { n++; if (R.ground(s, x, z) === 'sand') sand++; }
+  assert.equal(n, 36 * 44); [[b.x0, 5], [b.x1 - 1, 5], [5, b.z0], [5, b.z1 - 1]].forEach(function (q) { assert.equal(R.ground(s, q[0], q[1]), 'sand', 'a sand edge all round'); }); assert(sand < n / 4);
+}));
+test('28 Dec 2026: waiting wood or hay opens no land, and land is never taken back', withLand(function () {
+  var s = landKid(8, 0), c = C.plot >> 1; s.tray.S = 5; put(s, 'S', c, 0, c); put(s, 'S', c, 1, c);
+  R.addItem(s, { kind: 'straw', material: 'stubble' }, rng(4)); s.rockPts = (C.rock.max - C.rock.start) * C.rock.per; R.place(s, 'S', c + 1, 0, c); assert.equal(R.landOf(s), 0);
+  var t = landKid(8, 8); t.rockPts = -9999; R.addItem(t, { kind: 'straw', material: 'wood' }, rng(4)); assert.equal(R.landOf(t), 8); assert.equal(R.onPlot(t, -8, 35), 'plot');
+}));
+test('28 Dec 2026: a home, a plan, the fire and pick-up all work on the new land', withLand(function () {
+  var s = landKid(8, 8), i; for (var x = -7; x <= -2; x++) for (var z = -7; z <= -2; z++) { if (x === -7 || x === -2 || z === -7 || z === -2) { if (x === -5 && z === -7) put(s, 'D', x, 0, z); else { put(s, 'S', x, 0, z); put(s, 'S', x, 1, z); } } put(s, 'S', x, 2, z); }
+  var h = R.house(s); assert(h.room && h.room.home, 'a home in the far corner'); assert.equal(h.room.cells.length, 16);
+  s.unlocked = true; s.miles.home = 1; s.fires = 1; s.fireOwed = true; var n = Object.keys(s.b).length; R.fire(s); assert.equal(Object.keys(s.b).length, n, 'nothing burns or falls in a good home');
+  C.plans.forEach(function (p) { var t = landKid(8, 8); t.plans.owned.push(p.id); var sp = R.planSpot(t, p.id, -4, 32); assert(sp.x0 >= -8 && sp.z0 >= -8 && R.usePlan(t, p.id, sp.x0, sp.z0).ok, p.id); });
+  var u = landKid(8, 4); u.tray.G = 2; assert(R.place(u, 'G', -3, 0, -3).ok); assert(R.pickUp(u, '-3,0,-3').ok);
+}));
+test('28 Dec 2026: odd or missing land in a save is safe', withLand(function () {
+  [undefined, null, 'x', -3, NaN].forEach(function (v) { var s = kid(8); s.land = v; assert.equal(R.landOf(s), 0); assert.equal(R.ground(s, 14, 14), 'rock'); });
+  var s = kid(8); s.land = 99; assert.equal(R.landOf(s), 8);
+}));
 
 console.log(passed + ' tests passed' + (process.exitCode ? ', SOME FAILED' : ''));

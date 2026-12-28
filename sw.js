@@ -1,6 +1,6 @@
 // Offline support: serve from cache first, refresh the cache in the background.
 // Bump VERSION when you deploy a change so old files are cleared.
-const VERSION = 'v100';   // (28 Dec 2026) iPad held upright: job card full size; the fountain's words
+const VERSION = 'v101';   // (28 Dec 2026) Rock World: the island grows
 const CACHE = `morning-${VERSION}`;
 // The app itself. An update only installs if every one of these downloads, so keep this list short.
 const ASSETS = [

@@ -210,6 +210,8 @@
     rock: {
       size: '⛰️ Room to build',
       toGrow: '({n} more gold, silver or gem blocks to clear more sand)',
+      toLand: { 6: '', 8: '({n} more gold, silver or gem blocks to open new land 🏝️)', 12: '({n} more gold, silver or gem blocks to open new land 🏝️)' },
+      land: { 6: '🏝️ Your island grew! There is new land to build on.', 8: '🏝️ Your island grew! There is new land on three sides. It starts sandy, and good blocks turn it to rock.', 12: '🏝️ Your island grew: new land on three sides. It starts sandy; gold, silver and gems clear it to rock.' },
       grew: { 6: '⛰️ The sand blew away. More rock to build on!', 8: '⛰️ The sand blew away: more rock to build on!', 12: '⛰️ More of the rock is clear. More room to build.' },
       sand: { 6: '🏖️ Some sand blew onto the edge of your rock. The rock is still there underneath. When you say sorry to Jesus, the sand blows away.', 8: '🏖️ Sand blew onto the edge of your rock. The rock is still there underneath. Saying sorry to Jesus blows it away, and gold, silver and gems clear more.', 12: '🏖️ Sand drifted over the edge of the rock. The rock itself never moves. Sorry to Jesus clears it (1 John 1:9); gold, silver and gems clear more room.' }
     },

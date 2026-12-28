@@ -1,5 +1,12 @@
 # Morning Habits app: status
 
+Updated 28 Dec 2026 (app v101, pushed 28 Dec after Joel's yes; Joel to check on the iPad).
+
+### 🏝️ Bigger island (28 Dec 2026, v101)
+- **How:** when the rock is full size, the next good block opens new land on the three sides away from the bridge. Twice: 28 x 28, then 32 x 36, then 36 x 44. New land starts as sand; good blocks turn it to rock. Waiting wood, hay or stubble holds it back; land is never taken away.
+- **Safe saves:** nothing built moves. New squares count below 0 and past 27 (`s.land`, `CONFIG.land` in world-rules.js). Do not go back to v100 once a child has built on new land: it does not know those squares.
+- **Checked:** 89 rules tests, the game's self-check, an older-style save with a house, sky and sea, upright and sideways, the morning minute. **Not tried:** the real iPad (watch for slowness).
+
 Updated 28 Dec 2026 (app v100, pushed 28 Dec after Joel's "Yes, go live"; Joel to check on the iPad).
 
 ### 📱 Upright iPad and the fountain's words (28 Dec 2026, v100)
@@ -23,7 +30,7 @@ Updated 28 Dec 2026 (app v98, pushed 28 Dec after Joel's "Yes, go live"; Joel to
 - **New morning jobs, 5 minutes each:** Annabelle "Read with a parent", Eliana "Spelling drills" (a timer only; she opens Spelling Quest herself). Added once per child, never on a day already started (`addNewJobs`).
 - **Wood and chaff:** land on top of the walls, spread out; old piles spread once (`landHay`, `respreadHay`). Fires now knock down fewer blocks than before. Files ?v=37.
 - **Tested** in a copy with a pretend family at iPad size; 84 rules tests pass. **Not tried:** the real iPad.
-- **Waiting on Joel:** which later ideas to build (bigger island, child-built bridges, new Bible worlds, weekly or family challenge).
+- **Waiting on Joel:** which later ideas to build (child-built bridges, new Bible worlds, weekly or family challenge; bigger island done in v101).
 - **Found here, fixed in v100:** the squashed upright job card and the fountain's "lucky coins".
 
 Updated 21 Dec 2026 (app v97 LIVE, pushed 21 Dec, commit 526a322; Joel to check on the iPad): a calf from Barnyard, and the Craft (🪚 Make) button back in Rock World. Before that, v96 (below).

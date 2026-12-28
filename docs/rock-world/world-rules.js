@@ -29,6 +29,9 @@
        The rock is a square round the middle of the plot, half-width start + rings. Every `per` points is one ring.
        A good block laid +1 (picked up -1). Wood, hay or stubble landing takes points away; putting it right gives them back. */
     rock: { start: 9, min: 5, max: 12, per: 120, spare: 12 },   // start 18 x 18 of rock; at least 10 x 10, at most 24 x 24; at the biggest rock only 12 points are kept spare, so 2 wood always bring the sand in
+    /* 28 Dec 2026 (Joel: "bigger island"): when the rock is full size, the next good block opens more land on the three sides away
+       from the bridge. Nothing already built moves (new squares count below 0 and past the old edge), and land is never taken back. */
+    land: [4, 8],                                     // squares of new land on each of the three sides, step by step
     burnPts: { wood: 12, hay: 8, stubble: 4, chaff: 4 },        // 1 Cor 3:12: bigger things are wood, unkind words hay, small grumbles stubble (js/quick.js)
     blocksPerAct: 4,                                  // each good act gives a small stack of this many blocks (as Build on the Rock v7)
     dailyCap: { G: 1, S: 2, gem: 6 },                 // acts a day; practice gold, prayers and goals are already limited by the app
@@ -93,15 +96,21 @@
 
   function fresh(age, weekday) {
     return { v: 1, age: ageBand(age), day: 1, weekday: weekday == null ? 1 : weekday, b: {}, tray: emptyTray(), fallen: [],
-      today: newToday(), fireOwed: false, miles: {}, unlocked: false, toldSand: 0, lastStorm: 0, homeBroken: false,
+      today: newToday(), fireOwed: false, miles: {}, unlocked: false, land: 0, toldSand: 0, lastStorm: 0, homeBroken: false,
       mended: [], stickers: [], lastNight: null, rockPts: CONFIG.rock.per >> 1, plans: { owned: [], done: [], active: null } };
   }
 
   /* ---------- the ground ---------- */
+  function landOf(s) { var n = s && +s.land; return n > 0 ? Math.min(Math.floor(n), CONFIG.land[CONFIG.land.length - 1] || 0) : 0; }
+  function nextLand(s) { var e = landOf(s); for (var i = 0; i < CONFIG.land.length; i++) if (CONFIG.land[i] > e) return CONFIG.land[i]; return 0; }
+  function rockMax(s) { return CONFIG.rock.max + landOf(s); }
+  /* the land's edges: x from x0 up to (not including) x1, z the same */
+  function bounds(s) { var P = CONFIG.plot, e = landOf(s); return { x0: -e, x1: P, z0: -e, z1: P + e }; }
+  function onLand(s, x, z) { var P = CONFIG.plot; if (x >= P) return false; if (x >= 0 && z >= 0 && z < P) return true; var e = landOf(s); return x >= -e && z >= -e && z < P + e; }
   function rockHalf(s) {
     var rk = CONFIG.rock, ring = Math.floor((s.rockPts || 0) / rk.per);
     var waiting = s.owedJ && Object.keys(s.owedJ).length ? 1 : 0; if (!waiting) for (var k in s.b) if (s.b[k].t === 'H' && !s.b[k].so) { waiting = 1; break; }   // heart round 3: a burned piece with no sorry to Jesus still keeps the sand (the fire never does what sorry does)   // sand stays while wood, hay or stubble waits (round 3); saying sorry stops it (28 Nov 2026)
-    return Math.max(rk.min, Math.min(rk.max, rk.start + ring) - waiting);
+    return Math.max(rk.min, Math.min(rockMax(s), rk.start + ring) - waiting);
   }
   /* 9 Dec 2026 (Joel: "building with wood, hay and stubble loses ground; other materials grow the rock. Slider for how strong per
      child"): a grown-up picks gentle, normal or strong for each child. Strong means fewer points to a ring of rock, so both the sand
@@ -119,8 +128,10 @@
   /* points for the rock: kept inside the range that can still change it, so a big store can't hide new wood */
   function bump(s, n) {
     var rk = CONFIG.rock, before = rockHalf(s);
-    s.rockPts = Math.max((rk.min - rk.start) * rk.per, Math.min((rk.max - rk.start) * rk.per + rk.spare, (s.rockPts || 0) + n));
-    var after = rockHalf(s); if (after === before) return [];
+    s.rockPts = Math.max((rk.min - rk.start) * rk.per, Math.min((rockMax(s) - rk.start) * rk.per + rk.spare, (s.rockPts || 0) + n));
+    var after = rockHalf(s), nl = n > 0 && after >= rockMax(s) ? nextLand(s) : 0;
+    if (nl) { s.land = nl; return (after > before ? [{ kind: 'rockGrew', half: after }] : []).concat([{ kind: 'landGrew', land: nl }]); }
+    if (after === before) return [];
     var ev = [{ kind: after > before ? 'rockGrew' : 'sandCame', half: after }];
     if (after < before && !s.toldSand && Object.keys(s.b).some(function (k) { var p = un(k); return p[1] === 0 && ground(s, p[0], p[2], after) === 'sand'; })) { s.toldSand = s.day; ev.push({ kind: 'sandLesson' }); }
     return ev;
@@ -128,11 +139,11 @@
   /* rock or sand. Pass h (the rock's half width) when calling in a loop: working it out looks at every block (round 4 speed) */
   function ground(s, x, z, h) {
     var P = CONFIG.plot, c = P >> 1;
-    if (x >= 0 && x < P && z >= 0 && z < P) { if (h == null) h = rockHalf(s); return (x >= c - h && x < c + h && z >= c - h && z < c + h) ? 'rock' : 'sand'; }
+    if (onLand(s, x, z)) { if (h == null) h = rockHalf(s); return (x >= c - h && x < Math.min(c + h, P - (h > CONFIG.rock.max ? CONFIG.sand : 0)) && z >= c - h && z < c + h) ? 'rock' : 'sand'; }
     return offPlot(s, x, z);
   }
   /* is there ground here at all (plot, bridge, middle)? Fast: never looks at the blocks */
-  function onPlot(s, x, z) { var P = CONFIG.plot; return x >= 0 && x < P && z >= 0 && z < P ? 'plot' : offPlot(s, x, z); }
+  function onPlot(s, x, z) { return onLand(s, x, z) ? 'plot' : offPlot(s, x, z); }
   function offPlot(s, x, z) {
     var P = CONFIG.plot;
     var m = P >> 1;
@@ -287,8 +298,8 @@
     var cells = planCells(id), w = 0, d = 0; cells.forEach(function (q) { w = Math.max(w, q[0] + 1); d = Math.max(d, q[2] + 1); });
     var was = plansOf(s).spots && s.plans.done.indexOf(id) < 0 && s.plans.spots[id];   // a plan put away comes back where it was (not a finished one)
     if (was && cells.every(function (q) { var g = onPlot(s, was.x0 + q[0], was.z0 + q[2]), o = q[3] && s.b[key(was.x0 + q[0], q[1], was.z0 + q[2])]; return g && g !== 'locked' && !(o && o.t !== q[3]); })) return { x0: was.x0, z0: was.z0, cost: 0 };
-    var best = null, rh = rockHalf(s);
-    for (var x0 = 0; x0 <= CONFIG.plot - w; x0++) for (var z0 = 0; z0 <= CONFIG.plot - d; z0++) {
+    var best = null, rh = rockHalf(s), bd = bounds(s);
+    for (var x0 = bd.x0; x0 <= bd.x1 - w; x0++) for (var z0 = bd.z0; z0 <= bd.z1 - d; z0++) {
       var sand = 0, blocked = 0;
       var doorTaken = cells.some(function (q) { return q[3] && s.b[key(x0 + q[0], q[1], z0 + q[2])]; });   // never put the door where something already is
       if (doorTaken) continue;
@@ -425,7 +436,7 @@
   }
   function haySpot(s, rng) {
     var h = hayColumns(s), walls = h.list.filter(function (c) { return isWall(s, c.x, c.z); }), list = farthest(walls.length ? walls : h.list, h.weak);
-    if (!list.length) { var P = CONFIG.plot, rh = rockHalf(s); for (var x = 0; x < P; x++) for (var z = 0; z < P; z++) if (ground(s, x, z, rh) === 'rock' && openSky(s, x, z)) list.push({ x: x, y: -1, z: z }); }
+    if (!list.length) { var bd = bounds(s), rh = rockHalf(s); for (var x = bd.x0; x < bd.x1; x++) for (var z = bd.z0; z < bd.z1; z++) if (ground(s, x, z, rh) === 'rock' && openSky(s, x, z)) list.push({ x: x, y: -1, z: z }); }
     if (!list.length) return null;
     var c = list[Math.floor(rng() * list.length) % list.length]; return key(c.x, c.y + 1, c.z);
   }
@@ -758,7 +769,7 @@
     var old = function (k) { return (s.b[k].sm || 0) >= 2 || weakState(s, k) === 'danger' || (s.b[k].pf != null && s.b[k].res === 'again'); };   // heart round 6: a platform where the child did less holds until it is filled in   // heart round 5: a platform holds until its day has shown the change   // a platform not filled in gives way at the fire (27 Nov 2026, Joel)   // smoked twice, or in danger: it burns now, first and past the limit
     var hay = Object.keys(s.b).filter(function (k) { return s.b[k].t === 'H' && !(s.b[k].pf != null && s.b[k].res !== 'again'); }).sort(function (a, b) { return (old(b) ? 1 : 0) - (old(a) ? 1 : 0) || un(a)[1] - un(b)[1] || (a < b ? -1 : 1); });
     var count = function (f) { return Object.keys(f).filter(function (k) { return s.b[k] && s.b[k].t !== 'H' && s.b[k].t !== 'd'; }).length; };
-    var homeAfter = function (set, f) { var keep = {}; Object.keys(s.b).forEach(function (k) { if (!(set[k] || f[k])) keep[k] = s.b[k]; }); return homeNow({ b: keep, unlocked: s.unlocked, rockPts: s.rockPts }); };
+    var homeAfter = function (set, f) { var keep = {}; Object.keys(s.b).forEach(function (k) { if (!(set[k] || f[k])) keep[k] = s.b[k]; }); return homeNow({ b: keep, unlocked: s.unlocked, land: s.land, rockPts: s.rockPts }); };
     var accepted = {};
     hay.forEach(function (h) {
       var trial = {}; Object.keys(accepted).forEach(function (k) { trial[k] = 1; }); trial[h] = 1;
@@ -826,11 +837,11 @@
   /* ---------- is it a house? ---------- */
   function isWall(s, x, z) { var a = s.b[key(x, 0, z)], b = s.b[key(x, 1, z)]; return !!(a && b && SOLID[a.t] && SOLID[b.t]); }   // 27 Nov 2026 (heart round 1): a weak piece in a wall still closes it (it burns in the fire, and then the home has a gap); mould spreading into a wall no longer breaks a finished home
   function house(s) {
-    var X0 = -1, X1 = CONFIG.plot + 13, Z0 = -1, Z1 = CONFIG.plot + 1, W = X1 - X0 + 1, maxY = CONFIG.maxY;
+    var e = landOf(s), X0 = -1 - e, X1 = CONFIG.plot + 13, Z0 = -1 - e, Z1 = CONFIG.plot + 1 + e, W = X1 - X0 + 1, maxY = CONFIG.maxY;
     var id = function (x, z) { return (z - Z0) * W + (x - X0); };
     var out = {}, q = [[X0, Z0]]; out[id(X0, Z0)] = 1;
     var wallCells = 0, x, z;
-    for (x = 0; x < X1; x++) for (z = 0; z < Z1; z++) if (isWall(s, x, z)) wallCells++;
+    for (x = -e; x < X1; x++) for (z = -e; z < Z1; z++) if (isWall(s, x, z)) wallCells++;
     while (q.length) {
       var c = q.pop();
       SIDES4.forEach(function (d) {
@@ -839,7 +850,7 @@
       });
     }
     var seen = {}, best = null;
-    for (x = 0; x < X1; x++) for (z = 0; z < Z1; z++) {
+    for (x = -e; x < X1; x++) for (z = -e; z < Z1; z++) {
       var g = onPlot(s, x, z);
       if (!g || g === 'locked' || isWall(s, x, z) || out[id(x, z)] || seen[id(x, z)]) continue;
       var cells = [], st = [[x, z]]; seen[id(x, z)] = 1;
@@ -907,11 +918,12 @@
       putBackLeft: putBackLeft(s), pearlsLeft: Math.max(0, CONFIG.pearlsPerDayByAge[s.age] - s.today.pearls),
       fireNight: isFireNight(s), fireReady: fireReady(s), nightsToFire: nightsToFire(s), stormDue: stormDue(s), level: level(s),
       rockHalf: rockHalf(s), rockSize: rockHalf(s) * 2,
-      toGrow: hay || rockHalf(s) >= CONFIG.rock.max ? null : CONFIG.rock.per - (((s.rockPts || 0) % CONFIG.rock.per) + CONFIG.rock.per) % CONFIG.rock.per };
+      land: landOf(s), toLand: !hay && !!nextLand(s) && rockHalf(s) >= rockMax(s) - 1,
+      toGrow: hay ? null : rockHalf(s) >= rockMax(s) ? (nextLand(s) ? 1 : null) : CONFIG.rock.per - (((s.rockPts || 0) % CONFIG.rock.per) + CONFIG.rock.per) % CONFIG.rock.per };
   }
 
   return { CONFIG: CONFIG, SOLID: SOLID, CUBE: CUBE, FURN: FURN, TRAY_KINDS: TRAY_KINDS, key: key, un: un, ageBand: ageBand,
-    fresh: fresh, ground: ground, onPlot: onPlot, rockHalf: rockHalf, MATERIALS: MATERIALS, count: count, trayTotal: trayTotal, canPlace: canPlace, place: place, pickUp: pickUp, underWeak: underWeak,
+    fresh: fresh, ground: ground, landOf: landOf, bounds: bounds, rockMax: rockMax, onPlot: onPlot, rockHalf: rockHalf, MATERIALS: MATERIALS, count: count, trayTotal: trayTotal, canPlace: canPlace, place: place, pickUp: pickUp, underWeak: underWeak,
     canMake: canMake, make: make, swapIn: swapIn, planCells: planCells, planOf: planOf, canBuyPlan: canBuyPlan, buyPlan: buyPlan, usePlan: usePlan, clearPlan: clearPlan, planStatus: planStatus, setPull: setPull, planSpot: planSpot, addItem: addItem, todayLeft: todayLeft, todayLeftKind: todayLeftKind, buildLeft: buildLeft, spendBuild: spendBuild, startVisit: startVisit, respreadHay: respreadHay, canLift: canLift, landHay: landHay, forgive: forgive, sorry: sorry, sorryArea: sorryArea, heartList: heartList, spreadMould: spreadMould, mouldSoon: mouldSoon, rightOwed: rightOwed, setFocus: setFocus, nailDay: nailDay, focusOf: focusOf, cutsOpen: cutsOpen, planMake: planMake, canPlan: canPlan, held: held, platformState: platformState, fillPlatform: fillPlatform, fillArea: fillArea, rightArea: rightArea, propArea: propArea, forgiveArea: forgiveArea, weakState: weakState, crackLevel: crackLevel, canProp: canProp, prop: prop, fillBrace: fillBrace, areaCount: areaCount, putBack: putBack, putBackLeft: putBackLeft,
     stands: stands, fallSets: fallSets, isFireNight: isFireNight, nightsToFire: nightsToFire, stormDue: stormDue, fireReady: fireReady,
     fire: fire, storm: storm, night: night, endDay: endDay, startDay: startDay, nextDay: nextDay,
