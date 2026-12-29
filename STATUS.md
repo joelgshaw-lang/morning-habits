@@ -1,5 +1,13 @@
 # Morning Habits app: status
 
+Updated 30 Dec 2026 (app v103, pushed 30 Dec after Joel's "Yes, do it"; Joel to check on the iPad).
+
+### 🌟 5 more minutes = an extra visit (30 Dec 2026, v103)
+- **What (Joel):** Eliana's spelling opens again after it is done (🔤 More spelling button, also afternoon and evening). 5 more minutes of spelling (Eliana) or reading (Annabelle, 📚 Read more) earn one extra farm or building visit; she picks which.
+- **Rules I chose, Joel to confirm:** the first 5-minute job must be done; once a day each; the extra visit is the normal length, skips the hour's wait and the after-lunch rule, and must be used the same day before night. No extra coins. Joel also said "7 minutes", unclear.
+- **Code:** `d.more` on the day, `MORE_JOBS`, `openMore`, `pickPrize`, `moreBtnHTML`, `useBonus` in js/app.js.
+- **Tested** on localhost with pretend data and a pretend clock: morning, afternoon, night, upright. **Not tried:** the real iPad.
+
 Updated 30 Dec 2026 (app v102, pushed 30 Dec after Joel's "yes go"; Joel to check on the iPad).
 
 ### 🔤 Eliana's 5 minutes of spelling (30 Dec 2026, v102)

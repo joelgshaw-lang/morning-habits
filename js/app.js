@@ -188,14 +188,75 @@ const spelling = createSpelling({
   state, esc, todayKey: () => todayKey(), kvSet, chime: () => chime(), tone: (fn) => tone(fn),
   touch: () => { state.lastTouch = Date.now(); }, clockText: (id) => mmss(practiceMs(practiceOf(state.days[id], 'spelling'))),
   pause: (id) => pauseSpelling(id), done: () => { state.lastTouch = Date.now(); renderKid(); },
+  prizeOpen: (id) => prizeOpen(id), more: (id) => openMore(id),
+  moreText: (id) => mmss(Math.min(MORE_MS, practiceMs(state.days[id]?.more))),
 });
+// 🌟 5 more minutes = an extra visit (30 Dec 2026, Joel): once her 5-minute job is done, Eliana (spelling) or Annabelle (reading)
+// can do 5 more minutes and pick one extra farm or building visit, once a day. It skips the hour's wait and the after-lunch rule.
+// Spelling also opens again just for practice. Saved on the day: d.more = { acc, start, prize: 'farm' | 'rock', used }.
+const MORE_MS = 5 * 60000;
+const MORE_JOBS = { spelling: '🔤 More spelling', readparent: '📚 Read more' };
+const moreJob = (k) => listFor(k, 'morning').find((h) => MORE_JOBS[h.id]);
+// Is there still a visit to earn? Not at night (farm and building are closed), and not when a grown-up has hidden them.
+const prizeOpen = (id) => { const d = state.days[id], h = moreJob(kid(id)); return !!(h && d?.done[h.id]) && !d.more?.prize && !gamesOff(id) && defaultTab() !== 'night'; };
+const moreEarned = (id) => state.days[id]?.more?.acc >= MORE_MS;
+const moreBonus = (id, kind) => { const m = state.days[id]?.more; return m?.prize === kind && !m.used ? 1 : 0; };
+async function openMore(id) {
+  const d = state.days[id], h = moreJob(kid(id)), prize = prizeOpen(id), reading = h?.id !== 'spelling';
+  if (!d || !h || (reading && !prize)) return;
+  unlockAudio(); state.lastTouch = Date.now();
+  if (prize && moreEarned(id)) return pickPrize(id);   // earned, not chosen yet
+  if (prize) {
+    const m = (d.more ||= { acc: 0, start: null });
+    if (reading && m.start) { m.acc += Date.now() - m.start; m.start = null; speakFor(id, 'Reading paused.'); }
+    else { m.start = Date.now(); if (reading) speakFor(id, 'Happy reading! 5 more minutes for an extra visit.'); }
+  }
+  if (!reading) spelling.open(id, true);
+  if (prize) await dayPut(d);
+  updateWakeLock();
+  if (reading) renderKid();
+}
+// The 5 more minutes are up. Spelling asks straight away; reading waits on her button, as someone else may be using the iPad.
+function moreDone(id) {
+  const m = state.days[id].more;
+  m.acc = MORE_MS; m.start = null;
+  dayPut(state.days[id]);
+  updateWakeLock();
+  if (spelling.isOpen()) return pickPrize(id);
+  speakFor(id, `${kid(id).name}, you earned an extra visit!`);
+  toast(`🌟 ${esc(kid(id).name)} earned an extra visit!`);
+  if (!state.farmKid && !state.rockOpen && !state.prayer) renderKid();
+}
+function pickPrize(id) {
+  spelling.close();
+  sheet(`<div class="reveal-animal">🌟</div><h2>You earned an extra visit, ${esc(kid(id).name)}!</h2><p>Which one would you like?</p>
+    <div class="row more-pick"><button class="farm-btn" data-m="farm">🐔 My farm</button><button class="farm-btn" data-m="rock">🏗️ My building</button></div>
+    <button class="undo-chip" data-m="later">Later</button>`, async (e, el) => {
+    const kind = e.target.closest('[data-m]')?.dataset.m, d = state.days[id];
+    if (!kind) return;
+    el.remove();
+    state.lastTouch = Date.now();
+    if (kind !== 'later' && d.more && !d.more.prize) {
+      d.more.prize = kind;
+      await dayPut(d);
+      toast(kind === 'farm' ? '🐔 You have an extra farm visit!' : '🏗️ You have an extra building visit!');
+    }
+    renderKid();
+  });
+}
+// The button for it: once the job is done. Spelling keeps it all afternoon and evening (the morning job tile is gone by then).
+function moreBtnHTML(k, d, r) {
+  const h = moreJob(k), prize = prizeOpen(k.id), m = d.more;
+  if (!h || (r === 'morning' && !d.done[h.id]) || (r === 'night' && d.wentUp) || (h.id !== 'spelling' && !prize)) return '';
+  const time = `<span data-more="${k.id}">${mmss(Math.min(MORE_MS, practiceMs(m)))}</span>`;
+  const sub = !prize ? '' : moreEarned(k.id) ? '🌟 pick your visit!' : m?.start ? `⏱ ${time} · tap to pause` : m?.acc ? `⏸ ${time} of 5:00` : '5 min = extra visit';
+  return `<button class="farm-open more-btn" data-action="more"><span>${MORE_JOBS[h.id]}</span>${sub ? `<small>${sub}</small>` : ''}</button>`;
+}
 async function pauseSpelling(id) {
   spelling.close();
-  const d = state.days[id], p = practiceOf(d, 'spelling');
-  if (!p?.start) return;
-  p.acc += Date.now() - p.start;
-  p.start = null;
-  await dayPut(d);
+  const d = state.days[id];
+  for (const p of [practiceOf(d, 'spelling'), d?.more]) if (p?.start) { p.acc += Date.now() - p.start; p.start = null; }
+  if (d) await dayPut(d);
   updateWakeLock();
   renderKid();
 }
@@ -274,10 +335,11 @@ async function rockVisit(id) {
   grow.beforeRock(id, async () => {
     const d = state.days[id];
     if (state.rockOpen || rockLeft(id) <= 0) return;
-    d.rockVisits = (d.rockVisits || 0) + 1;
-    d.lastRockAt = clock.now().toISOString();
+    const extra = useBonus(rockVisits(id));
+    if (extra) d.more.used = clock.now().toISOString();
+    else { d.rockVisits = (d.rockVisits || 0) + 1; d.lastRockAt = clock.now().toISOString(); }
     await dayPut(d);
-    openRockNow(id, { visit: `${todayKey()}-${d.rockVisits}` });
+    openRockNow(id, { visit: `${todayKey()}-${extra ? 'extra' : d.rockVisits}` });
   });
 }
 function openRockNow(id, opt = {}) {
@@ -364,13 +426,14 @@ const nowMs = () => clock.now().getTime();
 const visitRules = () => ({ ...DEFAULT_SETTINGS.visits, ...(state.settings?.visits || {}) });
 const sessionMs = () => visitRules().farmMin * 60000;   // farm time per visit
 // One set of rules for both kinds of visit. v: { max, left, last } (visits a day, visits left today, when the last one started).
-const farmVisits = (id) => { const f = farm.farmOf(id), max = visitRules().farm, today = f.visitDay === todayKey(); return { max, left: Math.max(0, max - (today ? f.visits || 0 : 0)), last: today ? f.lastVisitAt : null }; };
-const rockVisits = (id) => { const d = state.days[id], max = visitRules().rock; return { max, left: Math.max(0, max - (d?.rockVisits || 0)), last: d?.lastRockAt }; };
+const farmVisits = (id) => { const f = farm.farmOf(id), max = visitRules().farm, today = f.visitDay === todayKey(); return { max, left: Math.max(0, max - (today ? f.visits || 0 : 0)), last: today ? f.lastVisitAt : null, bonus: moreBonus(id, 'farm') }; };
+const rockVisits = (id) => { const d = state.days[id], max = visitRules().rock; return { max, left: Math.max(0, max - (d?.rockVisits || 0)), last: d?.lastRockAt, bonus: moreBonus(id, 'rock') }; };
 const lunchAt = () => { const l = new Date(clock.now()); l.setHours(VISIT_LUNCH[0], VISIT_LUNCH[1], 0, 0); return l; };
 // True when the next visit is the last one of the day and it is still before lunch. (A child with only one visit a day may use it any time.)
-const waitLunch = (v) => v.max > 1 && v.left === 1 && clock.now() < lunchAt();
+const waitLunch = (v) => !v.bonus && v.max > 1 && v.left === 1 && clock.now() < lunchAt();
 // Minutes until the next visit may start (0 = now).
 const waitMin = (v) => {
+  if (v.bonus) return 0;   // 🌟 an extra visit earned with 5 more minutes opens straight away
   let opens = v.last ? Date.parse(v.last) + VISIT_GAP_MS : 0;
   if (waitLunch(v)) opens = Math.max(opens, lunchAt().getTime());
   return Math.max(0, Math.ceil((opens - nowMs()) / 60000));
@@ -382,11 +445,13 @@ const waitText = (v) => {
   if (waitLunch(v) && m > 60) return 'after lunch';
   return m >= 60 ? `in ${Math.floor(m / 60)} hr ${m % 60 ? `${m % 60} min` : ''}`.trim() : `in ${m} min`;
 };
-const visitsLeft = (id) => farmVisits(id).left;
+// An ordinary visit is used first if one is open right now; otherwise the extra one she earned.
+const useBonus = (v) => !!v.bonus && (v.left <= 0 || waitMin({ ...v, bonus: 0 }) > 0);
+const visitsLeft = (id) => { const v = farmVisits(id); return v.left + v.bonus; };
 const farmWaitLunch = (id) => waitLunch(farmVisits(id));
 const farmWaitMin = (id) => waitMin(farmVisits(id));
 const farmWaitText = (id) => waitText(farmVisits(id));
-const rockLeft = (id) => rockVisits(id).left;
+const rockLeft = (id) => { const v = rockVisits(id); return v.left + v.bonus; };
 const rockWaitMin = (id) => waitMin(rockVisits(id));
 const rockWaitText = (id) => waitText(rockVisits(id));
 const sessionLeft = (id) => Math.max(0, sessionMs() - (sessions[id]?.used || 0));
@@ -509,11 +574,16 @@ async function openFarm(id, { grown = false } = {}) {
     return toast(`⏳ Farm again ${when}.`);
   }
   if (!(await askKidCode(id))) return;
-  const f = farm.farmOf(id);
-  if (f.visitDay !== todayKey()) { f.visitDay = todayKey(); f.visits = 0; }
-  f.visits++;
-  f.lastVisitAt = clock.now().toISOString();
-  kvSet('farms', state.farms);
+  if (useBonus(farmVisits(id))) {
+    state.days[id].more.used = clock.now().toISOString();
+    await dayPut(state.days[id]);
+  } else {
+    const f = farm.farmOf(id);
+    if (f.visitDay !== todayKey()) { f.visitDay = todayKey(); f.visits = 0; }
+    f.visits++;
+    f.lastVisitAt = clock.now().toISOString();
+    kvSet('farms', state.farms);
+  }
   enterFarm(k, false);
 }
 
@@ -1169,8 +1239,8 @@ function columnHTML(k, d, r) {
       : '<div class="farm-lock">🌙 Farm again tomorrow</div>';
   // 🏗️ 28 Dec 2026: the child's own building visits, side by side with the farm (only once the jobs are done, like the farm)
   const rv = rockVisits(k.id);
-  const rockBtn = gamesOff(k.id) || !rv.max || farmLocked(k, d) ? ''
-    : rv.left > 0 ? `<button class="farm-open rock-visit" data-action="rock-visit"><span>🏗️ Build more</span><small>${waitText(rv) || `${rv.left} left today`}</small></button>`
+  const rockBtn = gamesOff(k.id) || !(rv.max || rv.bonus) || farmLocked(k, d) ? ''
+    : rockLeft(k.id) > 0 ? `<button class="farm-open rock-visit" data-action="rock-visit"><span>🏗️ Build more</span><small>${waitText(rv) || `${rockLeft(k.id)} left today`}</small></button>`
       : '<div class="farm-lock rock-visit">🌙 Build again tomorrow</div>';
   // 🍓 Fruit time: only after this child's "Ready, set, go!" (it never blocks the start), with a free "Not today".
   // (At night the fruit question is part of "Going up!".)
@@ -1187,6 +1257,7 @@ function columnHTML(k, d, r) {
       </div>
       <div class="col-main">${main}</div>
       ${fruitRow}
+      ${moreBtnHTML(k, d, r)}
       ${r === 'extras' ? `<div class="col-farm-line">${farm.tallyHTML(k.id)}<span class="col-goal">${farm.goalText(k.id, coinsOf(k.id))}</span></div>` : ''}
       ${rockBtn ? `<div class="col-play">${rockBtn}${farmBtn.replace('🐔 My farm', '<span>🐔 My farm</span>')}</div>` : ''}
       <div class="col-foot">
@@ -1344,7 +1415,7 @@ function tick() {
   const idle = Date.now() - state.lastTouch > (state.rockOpen ? 3 * IDLE_MS : IDLE_MS) && state.prayer?.phase !== 'confirm';
   const away = (state.kidId || state.prayer || state.farmKid) && !document.querySelector('.fr-ov'); // not during Fruit time
   // The automatic trip home waits while the child is still tapping (e.g. feeding their animals).
-  const autoHome = state.autoHomeAt && Date.now() > state.autoHomeAt && Date.now() - state.lastTouch > 4000 && !document.querySelector('.farm-ov');
+  const autoHome = state.autoHomeAt && Date.now() > state.autoHomeAt && Date.now() - state.lastTouch > 4000 && !document.querySelector('.farm-ov, .sp-ov');
   if (away && (idle || autoHome)) goHome();
 }
 
@@ -1654,7 +1725,7 @@ const practiceOf = (d, id) => d?.practice?.[id];
 const mmss = (ms) => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`;
 const capMs = (h) => (h.bonusTo || h.minutes) * 60000;
 function practiceRunning() {
-  return state.settings?.kids.some((k) => Object.values(state.days[k.id]?.practice || {}).some((p) => p.start)) || false;
+  return state.settings?.kids.some((k) => state.days[k.id]?.more?.start || Object.values(state.days[k.id]?.practice || {}).some((p) => p.start)) || false;
 }
 
 function practiceTileHTML(k, h, d, at, nudgeId) {
@@ -1669,7 +1740,7 @@ function practiceTileHTML(k, h, d, at, nudgeId) {
       <div class="tile done ${running ? 'practising' : ''}" role="button" data-action="habit" data-habit="${h.id}">
         <span class="tile-icon">${h.icon}</span>
         <span class="tile-name">${esc(h.name)}</span>
-        <span class="tile-sub">${running ? `⏱ ${live} · 🪙 +<span data-bonus="${k.id}:${h.id}">${bonus}</span>` : `✓ ${Math.floor(ms / 60000)} min${bonus ? ` · 🪙 +${bonus}` : ''}`}</span>
+        <span class="tile-sub">${running ? `⏱ ${live} · 🪙 +<span data-bonus="${k.id}:${h.id}">${bonus}</span>` : `✓ ${Math.floor(ms / 60000)} min${moreJob(k)?.id === h.id && (h.id === 'spelling' || prizeOpen(k.id)) ? ' · tap for more' : ''}${bonus ? ` · 🪙 +${bonus}` : ''}`}</span>
         ${running ? `<button class="undo-chip" data-action="practice-stop" data-habit="${h.id}">⏹ Stop</button>` : ''}
       </div>`;
   }
@@ -1724,7 +1795,12 @@ async function stopPractice(id, habitId) {
 const practiceBusy = new Set(); // "kid:habit" while saving, so a tick or stop never runs twice (kept out of the saved day)
 function checkPractice() {
   for (const k of state.settings?.kids || []) {
-    const d = state.days[k.id];
+    const d = state.days[k.id], more = d?.more;
+    if (more?.start) {   // 🌟 5 more minutes of spelling or reading
+      const ms = practiceMs(more);
+      document.querySelectorAll(`[data-more="${k.id}"]`).forEach((el) => { el.textContent = mmss(Math.min(ms, MORE_MS)); });
+      if (ms >= MORE_MS) moreDone(k.id);
+    }
     for (const [hid, p] of Object.entries(d?.practice || {})) {
       if (!p.start) continue;
       const h = k.habits.find((x) => x.id === hid);
@@ -2074,6 +2150,7 @@ document.addEventListener('click', async (e) => {
     case 'home': return goHome();
     case 'go': return readySetGo();
     case 'fruit-time': unlockAudio(); return openFruitTime(kid());
+    case 'more': return openMore(kid().id);
     case 'fruit-skip': return skipFruitToday(kid());
     case 'fruit-badge': return sayBadge(kid());
     case 'undo': e.stopPropagation(); return undo(col?.dataset.col);
@@ -2087,6 +2164,7 @@ document.addEventListener('click', async (e) => {
     }
     case 'habit': {
       const h = listFor(kid(), state.tab).find((x) => x.id === el.dataset.habit);
+      if (mapFor(state.day, state.tab)[h.id] && moreJob(kid())?.id === h.id && (h.id === 'spelling' || prizeOpen(kid().id))) return openMore(kid().id);   // done: more practice
       if (mapFor(state.day, state.tab)[h.id]) return speak(`${h.name} is already done. Nice!`);
       if (h.type === 'timer') return openPrayer();
       if (h.type === 'practice') return togglePractice(kid().id, h);
@@ -2206,6 +2284,7 @@ async function init() {
   for (const k of state.settings.kids) {
     const d = await loadDay(k.id);
     if (d.prayerRun) state.runs[k.id] = d.prayerRun;
+    if (d.more?.start && moreJob(k)?.id === 'spelling') { d.more.start = null; await dayPut(d); }
     if (d.practice?.spelling?.start) { d.practice.spelling.start = null; await dayPut(d); }   // the app closed mid-spelling: that clock never runs on its own
   }
   updateWakeLock();

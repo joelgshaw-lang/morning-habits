@@ -129,6 +129,7 @@ export function createSpelling(ctx) {
       const n = s.seen.size;
       body = `<div class="sp-big">🎉</div><h2>5 minutes of spelling done!</h2>
         ${n ? `<p>This time: ${n} word${n === 1 ? '' : 's'} practised, ${s.right} right from memory.</p>` : '<p>Well done for finishing.</p>'}
+        ${ctx.prizeOpen(s.id) ? '<p>Want more? 5 more minutes earn an extra farm or building visit.</p><button class="btn calm-secondary" data-sp="more">🔤 5 more minutes</button>' : ''}
         <button class="btn big calm-primary" data-sp="close">✓ Back to my jobs</button>`;
     } else if (s.phase === 'look') {
       body = `<p>New word. Look at it, say it, and find the tricky part.</p><div class="sp-word">${esc(w)}</div>${line ? `<p class="sp-line">${esc(line)}</p>` : ''}
@@ -142,7 +143,7 @@ export function createSpelling(ctx) {
         ${blank ? `<p class="sp-line">${esc(blank)}</p>` : ''}${box}${keys()}`;
     }
     el.innerHTML = `<div class="prayer-screen sp-screen"><header><b>🔤 Spelling</b>
-      ${s.phase === 'end' ? '' : `<span>⏱ <span data-practice="${s.id}:spelling">${ctx.clockText(s.id)}</span> of 5:00</span><button class="btn calm-secondary" data-sp="pause">⏸ Stop for now</button>`}</header>${body}</div>`;
+      ${s.phase === 'end' ? '' : s.extra ? `<span>${ctx.prizeOpen(s.id) ? `⏱ <span data-more="${s.id}">${ctx.moreText(s.id)}</span> of 5:00 for an extra visit` : '⭐ Extra practice'}</span><button class="btn calm-secondary" data-sp="pause">✓ Finish</button>` : `<span>⏱ <span data-practice="${s.id}:spelling">${ctx.clockText(s.id)}</span> of 5:00</span><button class="btn calm-secondary" data-sp="pause">⏸ Stop for now</button>`}</header>${body}</div>`;
   }
 
   function press(c) {
@@ -169,12 +170,14 @@ export function createSpelling(ctx) {
     if (a === 'say') return sayWord();
     if (a === 'cover') { s.phase = 'type'; draw(); return hush(); }
     if (a === 'pause') return ctx.pause(s.id);
+    if (a === 'more') { const id = s.id; close(); return ctx.more(id); }
     if (a === 'close') { close(); return ctx.done(); }
   }
 
-  function open(id) {
+  /** extra: more practice once the job is done. 5 more minutes earn a visit (app.js, openMore); after that there is no clock. */
+  function open(id, extra = false) {
     close();
-    s = { id, queue: [], missed: [], seen: new Set(), right: 0, tries: 0, typed: '', wrong: '', phase: '' };
+    s = { id, extra, queue: [], missed: [], seen: new Set(), right: 0, tries: 0, typed: '', wrong: '', phase: '' };
     s.queue = pickWords(own(id), recs(), today());
     el = document.createElement('div');
     el.className = 'sp-ov';
@@ -190,7 +193,7 @@ export function createSpelling(ctx) {
     el.remove(); el = null; s = null;
   }
   /** The 5 minutes are up. */
-  function finish(id) { if (s?.id === id) { hush(); s.phase = 'end'; draw(); } }
+  function finish(id) { if (s?.id === id) { hush(); ctx.touch(); s.phase = 'end'; draw(); } }
 
   /** Grown-ups → Settings → Morning jobs: her own words, and how each is going. */
   function settingsHTML(k) {

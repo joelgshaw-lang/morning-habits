@@ -1523,3 +1523,7 @@ button.w2-it { pointer-events: auto; cursor: pointer; }
 .sp-keys .go { max-width: 340px; flex: 2; background: #ffe066; }
 .sp-add { display: flex; gap: 10px; margin: 8px 0; }
 .sp-add input { flex: 1; min-width: 0; min-height: 48px; padding: 0 14px; border: 2px solid #d1d5db; border-radius: 12px; font: inherit; }
+
+/* 🌟 5 more minutes of spelling or reading for an extra visit (30 Dec 2026) */
+.farm-open.more-btn { width: 100%; background: #e0e7ff; }
+.more-pick { display: flex; gap: 12px; justify-content: center; margin: 14px 0; }
