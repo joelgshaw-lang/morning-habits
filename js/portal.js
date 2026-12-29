@@ -1,6 +1,6 @@
 import { DEFAULT_SETTINGS, GROWN_MINUTES, GROWN_PIN } from './config.js';
 import { askPin, grownPinOk, setGrownPin, grownPinChanged } from './pinpad.js';
-import { voiceSettings, saveVoiceSettings, englishVoices, utterance, onVoicesReady } from './voice.js';
+import { voiceSettings, saveVoiceSettings, englishVoices, sayAloud, onVoicesReady } from './voice.js';
 import { fruitPortalHTML } from './fruit.js';
 import { saveBackupFile, readBackupFile, restoreBackup, lastBackup, saveOnline, lastOnline, onlineWaiting, startFresh, listOnline, getOnline } from './backup.js';
 
@@ -370,16 +370,20 @@ export function createPortal(ctx) {
   function voiceTab() {
     const set = voiceSettings();
     const list = englishVoices();
-    const row = (v) => `<div class="job-row-edit voice-row ${set.uri === v.voiceURI ? 'on' : ''}"><span class="ji">${/premium|enhanced/i.test(v.name) ? '⭐' : '🗣️'}</span>
+    const row = (v) => `<div class="job-row-edit voice-row ${!set.heart && set.uri === v.voiceURI ? 'on' : ''}"><span class="ji">${/premium|enhanced/i.test(v.name) ? '⭐' : '🗣️'}</span>
       <b>${esc(v.name)}<small> ${esc(v.lang)}${v.localService ? '' : ' · needs internet'}</small></b>
       <button class="farm-btn small" data-try-voice="${esc(v.voiceURI)}">▶ Try</button>
-      <button class="farm-btn small ${set.uri === v.voiceURI ? 'sellhen' : ''}" data-use-voice="${esc(v.voiceURI)}">${set.uri === v.voiceURI ? '✓ Using' : 'Use'}</button></div>`;
-    return `<p>Choose the voice that reads the app aloud. ⭐ voices (Enhanced or Premium) sound much more natural.</p>
+      <button class="farm-btn small ${!set.heart && set.uri === v.voiceURI ? 'sellhen' : ''}" data-use-voice="${esc(v.voiceURI)}">${!set.heart && set.uri === v.voiceURI ? '✓ Using' : 'Use'}</button></div>`;
+    return `<p>Choose the voice that reads the app aloud.</p>
+      <div class="job-row-edit voice-row ${set.heart ? 'on' : ''}"><span class="ji">💛</span><b>Heart<small> recorded, the most natural</small></b>
+        <button class="farm-btn small" data-try-heart="1">▶ Try</button>
+        <button class="farm-btn small ${set.heart ? 'sellhen' : ''}" data-use-heart="1">${set.heart ? '✓ Using' : 'Use'}</button></div>
+      <p>Or one of the iPad's own voices. They also say anything Heart has no recording for, like a job you typed in. ⭐ voices (Enhanced or Premium) sound the most natural, and Speed is only for these.</p>
       <p><b>To get more voices on the iPad:</b> Settings → Accessibility → Spoken Content → Voices → English. Download an Enhanced or Premium voice, then come back here.</p>
       <div class="voice-speeds"><b>Speed</b> ${SPEEDS.map(([r, n]) => `<button class="farm-btn small ${Math.abs(set.rate - r) < 0.001 ? 'sellhen' : ''}" data-voice-rate="${r}">${n}</button>`).join('')}</div>
-      <div class="job-row-edit voice-row ${set.uri ? '' : 'on'}"><span class="ji">📱</span><b>iPad default<small> Australian</small></b>
+      <div class="job-row-edit voice-row ${set.heart || set.uri ? '' : 'on'}"><span class="ji">📱</span><b>iPad default<small> Australian</small></b>
         <button class="farm-btn small" data-try-voice="">▶ Try</button>
-        <button class="farm-btn small ${set.uri ? '' : 'sellhen'}" data-use-voice="">${set.uri ? 'Use' : '✓ Using'}</button></div>
+        <button class="farm-btn small ${set.heart || set.uri ? '' : 'sellhen'}" data-use-voice="">${set.heart || set.uri ? 'Use' : '✓ Using'}</button></div>
       ${list.length ? list.map(row).join('') : '<p>No voices found yet. Close this and open it again in a moment.</p>'}`;
   }
   onVoicesReady(() => { if (el && tab === 'voice') draw(); });
@@ -387,9 +391,8 @@ export function createPortal(ctx) {
     try {
       const set = voiceSettings();
       saveVoiceSettings({ ...set, uri });
-      const u = utterance(SAMPLE);
+      sayAloud(SAMPLE, { device: true });   // picks its voice straight away, before the line below puts the setting back
       saveVoiceSettings(set);
-      speechSynthesis.cancel(); speechSynthesis.speak(u);
     } catch {}
   }
 
@@ -538,6 +541,13 @@ export function createPortal(ctx) {
       saveSettings();
       return draw();
     }
+    if (ds.tryHeart || ds.useHeart) {
+      const was = voiceSettings();
+      saveVoiceSettings({ ...was, heart: true });
+      sayAloud(SAMPLE);   // reads the setting straight away
+      if (ds.tryHeart) saveVoiceSettings(was); else draw();
+      return;
+    }
     if ('tryVoice' in ds) return sayWith(ds.tryVoice);
     if (ds.onlineSave) {
       ctx.toast('☁️ Saving…');
@@ -583,7 +593,7 @@ export function createPortal(ctx) {
       ctx.kvSet('farms', state.farms);
       return ctx.toast('🔨 Done! Every child can set up their whole farm once more.');
     }
-    if ('useVoice' in ds) { saveVoiceSettings({ ...voiceSettings(), uri: ds.useVoice }); draw(); return sayWith(ds.useVoice); }
+    if ('useVoice' in ds) { saveVoiceSettings({ ...voiceSettings(), uri: ds.useVoice, heart: false }); draw(); return sayWith(ds.useVoice); }
     if (ds.voiceRate) { saveVoiceSettings({ ...voiceSettings(), rate: Number(ds.voiceRate) }); draw(); return sayWith(voiceSettings().uri); }
     if (ds.kid) { kidId = ds.kid; if (view === 'home') view = 'kid'; return draw(); }
     if (ds.icon && t.closest('.icon-pick')) { t.parentElement.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b === t)); return; }

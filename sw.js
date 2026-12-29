@@ -1,7 +1,11 @@
 // Offline support: serve from cache first, refresh the cache in the background.
 // Bump VERSION when you deploy a change so old files are cleared.
-const VERSION = 'v104';   // (30 Dec 2026) 🎤 "How do you spell…?": ask, a test after 10 words, and the words join her spelling
+const VERSION = 'v105';   // (30 Dec 2026) the app speaks in the recorded Heart voice
 const CACHE = `morning-${VERSION}`;
+// The Heart voice recordings (audio/voice/, about 4,750 small files). A changed line gets a new file name, so a recording never goes
+// out of date: they stay in their own store through updates, and only new ones are fetched.
+const VOICE = 'voice-heart';
+const isVoice = (url) => /\/audio\/voice\/[0-9a-f]+\.mp3$/.test(url);
 // The app itself. An update only installs if every one of these downloads, so keep this list short.
 const ASSETS = [
   './',
@@ -25,6 +29,7 @@ const ASSETS = [
   './js/grow.js',
   './js/stories.js',
   './js/voice.js',
+  './audio/voice/index.json',
   './js/spelling.js',
   './js/spelling-words.js',
   './js/ask-spell.js',
@@ -213,10 +218,27 @@ async function warmArt() {
   }
 }
 
+async function warmVoice() {
+  try {
+    const list = await (await fetch('./audio/voice/index.json', { cache: 'no-cache' })).json();
+    const want = new Set(Object.values(list).map((n) => new URL(`./audio/voice/${n}.mp3`, location.href).href));
+    const cache = await caches.open(VOICE), have = new Set((await cache.keys()).map((r) => r.url));
+    for (const u of have) if (!want.has(u)) await cache.delete(u);
+    const todo = [...want].filter((u) => !have.has(u));
+    for (let i = 0; i < todo.length; i += 6) {
+      await Promise.all(todo.slice(i, i + 6).map(async (u) => { const res = await fetch(u); if (res.ok) await cache.put(u, res); }));
+    }
+  } catch {}   // no internet, or the iPad stopped it: the page asks again next time it opens
+}
+let warming = null;
+self.addEventListener('message', (e) => {
+  if (e.data === 'warm-voice') e.waitUntil(warming ||= warmVoice().finally(() => { warming = null; }));
+});
+
 self.addEventListener('activate', (e) => {
   e.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k !== VOICE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
       .then(() => warmArt()),
   );
@@ -225,6 +247,16 @@ self.addEventListener('activate', (e) => {
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
+  if (isVoice(req.url)) {
+    e.respondWith(caches.open(VOICE).then(async (cache) => {
+      const kept = await cache.match(req.url);
+      if (kept) return kept;
+      const res = await fetch(req.url);
+      if (res.ok) e.waitUntil(cache.put(req.url, res.clone()));
+      return res;
+    }));
+    return;
+  }
   let refresh;
   e.respondWith(
     caches.open(CACHE).then(async (cache) => {

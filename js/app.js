@@ -11,7 +11,7 @@ import { createAsk } from './ask-spell.js';
 import { fruitById } from './fruits.js';
 import { createFarm } from './farm.js';
 import { askPin, grownPinOk } from './pinpad.js';
-import { utterance } from './voice.js';
+import { sayAloud, hush } from './voice.js';
 import { initFruit, openFruitTime, skipFruitToday, runNightFruit, nightGrowth, fruitTileHTML, fruitBadgeHTML, sayBadge, fruitOfWeek } from './fruit.js';
 
 const app = document.getElementById('app');
@@ -1006,15 +1006,12 @@ function readAloudOn(id = state.kidId) {
 }
 
 function speak(text, force = false) {
-  if (!(force || readAloudOn()) || !('speechSynthesis' in window)) return;
-  speechSynthesis.cancel();
-  speechSynthesis.speak(utterance(text));
+  if (!(force || readAloudOn())) return;
+  sayAloud(text);
 }
 // Said slowly and calmly (the breath prayer).
 function speakSlow(text) {
-  if (!('speechSynthesis' in window)) return;
-  speechSynthesis.cancel();
-  speechSynthesis.speak(utterance(text, 0.7));
+  sayAloud(text, { slow: true });
 }
 
 let audioCtx;
@@ -1444,7 +1441,7 @@ function goHome() {
   state.farmByGrown = false;
   if (state.rockOpen) { state.rockOpen = false; document.querySelector('.rock-frame')?.remove(); }
   state.autoHomeAt = 0;
-  if ('speechSynthesis' in window) speechSynthesis.cancel();
+  hush();
   if (state.reloadPending) return location.reload();
   render();
 }

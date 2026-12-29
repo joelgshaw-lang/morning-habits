@@ -379,8 +379,9 @@ let actSent=0;document.addEventListener('pointerdown',()=>{if(!INFRAME||Date.now
 /* ---------- voice (read aloud, off unless a child turns it on; no sound effects) ---------- */
 
 let VOICE=pref('voice')==='1';
-function speak(t){if(!VOICE||!t||!window.speechSynthesis)return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t.replace(/[\u{1F300}-\u{1FAFF}\u{2190}-\u{21FF}\u{2600}-\u{27BF}\u{FE0F}\u{FF0B}\u{FF0D}]/gu,'').trim());u.rate=.95;
-  const v=speechSynthesis.getVoices().find(v=>/en-AU/i.test(v.lang))||speechSynthesis.getVoices().find(v=>/^en/i.test(v.lang));if(v)u.voice=v;speechSynthesis.speak(u)}catch(e){}}
+/* 30 Dec 2026: the recorded Heart voice, shared with the rest of the app (js/voice.js, audio/voice/) */
+let voiceMod=null;import('../../js/voice.js').then(m=>{voiceMod=m}).catch(()=>{});
+function speak(t){if(VOICE&&t&&voiceMod)voiceMod.sayAloud(t)}
 let sayT=0;
 /* heart round 2: never a wall of words. Long messages come a few sentences at a time (2 at age 6, 3 at 8, 4 at 12);
    the next part follows by itself, or tap the line (▸) to go on. sayAll keeps the whole message. */
@@ -1370,7 +1371,7 @@ function heartLook(x,y,z){if(fp)$('insideBtn').click();focusOn(new THREE.Vector3
 let hayLook=0;$('hayChip').onclick=()=>{const hs=Object.keys(S.b).filter(k=>S.b[k].t==='H'&&!hidden.has(k));heartOpen();if(!hs.length)return;const k=hs[hayLook++%hs.length],[x,y,z]=U(k);   /* opens even when only a "still worth saying" row is left */
   heartLook(x,y,z);rebuild();want()};
 $('sceneBtn').onclick=()=>{const nk=sceneKind==='sea'?'sky':'sea';S.ui.scene=nk;pref('scene',nk);setScene(nk);save();say(w(nk==='sea'?'scene.sea':'scene.sky'))};
-$('voiceBtn').onclick=()=>{VOICE=!VOICE;pref('voice',VOICE?'1':'0');draw();if(VOICE)speak('Voice on.')};
+$('voiceBtn').onclick=()=>{VOICE=!VOICE;pref('voice',VOICE?'1':'0');draw();if(VOICE)speak('Voice on.');else if(voiceMod)voiceMod.hush()};
 
 /* ---------- nights ---------- */
 const falls=[];let shake=0;

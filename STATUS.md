@@ -1,12 +1,23 @@
 # Morning Habits app: status
 
+Updated 30 Dec 2026 (app v105, pushed 30 Dec after Joel's "Yes, put it live"; Joel to check on the iPad).
+
+### 💛 The whole app speaks in the Heart voice (30 Dec 2026, v105)
+- **What (Joel):** "rerecord all of the voice over with the new voice". Every line the app and Rock World can say is now a recording in Heart (Kokoro `af_heart`, free, made on the Mac): 4,710 clips, 46 MB, in `audio/voice/`. The 48 spelling words already were.
+- **How:** `js/voice.js` cuts a line into sentences and plays the matching clips, joining pieces for big numbers ("You need" + "37 more coins"). Words nobody could record ahead (a job or spelling word a grown-up types) use the iPad's voice, and are listed on that iPad in `localStorage['app.voiceMissing']`.
+- **Choosing:** Grown-ups → ⚙️ Settings → 🔊 Voice. Heart is on by default, even where an iPad voice was picked before. Speed only changes the iPad's own voices.
+- **Offline:** the iPad fetches the clips by itself in the background after the update and keeps them through later updates (`voice-heart` store in sw.js).
+- **Changing any spoken words:** follow `tools/voice/README.md`, or that line falls back to the iPad's voice.
+- **Checked by ear (computer):** the Mac's speech checker listened to every clip; mumbled ones were redone (see `CLEARER` and the Elliana spelling in tools/voice/lines.mjs).
+- **Tested** on localhost with pretend data: board, Rock World, voice chooser, server off. **Not tried:** the real iPad.
+
 Updated 30 Dec 2026 (app v104, pushed 30 Dec after Joel's "Yes, put it live" and "put it up"; Joel to check on the iPad).
 
 ### 🎤 "How do you spell…?" (30 Dec 2026, v104)
 - **What (Joel):** Eliana asks how a word is spelled by saying or typing it. A pink button in her column (all day) and "🎤 Ask a word" inside the spelling practice (its clock waits). She picks "Have a go" or "Just show me"; right on her own go doesn't count. After 10 counted words, asking locks until she spells 5 of them. Only asking locks. The words join her 5 minutes of spelling, first in line.
 - **Grown-ups:** ⚙️ Settings → Morning jobs → each child: on/off, both numbers, the words asked, what she wrote, 🗑 for misheard ones (`settings.askSpell`).
 - **Code:** js/ask-spell.js, js/ask-words.js; kv `asked` (so it is in the online backup); Australian dictionary in vendor/, loaded when she first asks. Voice: audio/ask/, made by tools/voice/ask.py; other words use the iPad's voice.
-- **Tested** on localhost with a pretend family and a pretend voice. **Not tried:** the real iPad. Watch the microphone: the app's 'playback' sound setting can block it, so `setListening` in js/voice.js switches it while she talks. Backup: the 🎤 on the iPad's keyboard.
+- **Tested** on localhost with a pretend family and a pretend voice. **On the real iPad:** Joel says the 🎤 hears him (30 Dec). Not yet checked there: the lock and test. The app's 'playback' sound setting can block the microphone, so `setListening` in js/voice.js switches it while she talks. Backup: the 🎤 on the iPad's keyboard.
 - mic-test/ was only for testing the iPad's microphone. Delete it once this works there.
 
 Updated 30 Dec 2026 (app v103, pushed 30 Dec after Joel's "Yes, do it"; Joel to check on the iPad).

@@ -27,7 +27,7 @@
 
 import { kvGet, kvSet } from './db.js';
 import * as clock from './clock.js';
-import { utterance } from './voice.js';
+import { sayAloud, hush } from './voice.js';
 import { FRUITS, fruitById } from './fruits.js';
 
 const ORDER = FRUITS.map((f) => f.id);
@@ -106,13 +106,7 @@ function prune(id) {
 
 let quiet = false;
 function say(...lines) {
-  if (quiet || !('speechSynthesis' in window)) return;
-  try {
-    speechSynthesis.cancel();
-    for (const line of lines.flat().filter(Boolean)) {
-      speechSynthesis.speak(utterance(String(line).replace(/[\u{1F000}-\u{1FFFF}\u{2600}-\u{27BF}\u{FE0F}]/gu, '').trim()));
-    }
-  } catch {}
+  if (!quiet) sayAloud(lines);
 }
 
 // ---------- small pieces of screen ----------
@@ -168,7 +162,7 @@ function closeOverlay(finished) {
   run = null;
   clearInterval(r.idle);
   r.el.remove();
-  try { if (!finished) speechSynthesis.cancel(); } catch {}
+  if (!finished) hush();
   r.resolve({ done: !!finished || r.finished });
   onChange();
 }
@@ -423,7 +417,7 @@ function onClick(e) {
       quiet = !quiet;
       data(k.id).quiet = quiet;
       save(k.id);
-      if (quiet) try { speechSynthesis.cancel(); } catch {}
+      if (quiet) hush();
       b.textContent = quiet ? '🔇' : '🔊';
       if (!quiet) say('Read aloud is on.');
       return;

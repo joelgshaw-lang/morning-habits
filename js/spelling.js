@@ -3,7 +3,7 @@
 // Her own words come first (Grown-ups → Settings → Morning jobs → Eliana, saved as settings.spellWords[kid]); the starter words fill up.
 // The 5-minute clock is the ordinary practice timer in app.js. It only runs while this screen is open.
 // The screen has its own letter keys, so the iPad's keyboard can't suggest the answer.
-import { utterance } from './voice.js';
+import { utterance, hush as hushVoice } from './voice.js';
 import { STARTER } from './spelling-words.js';
 
 const LEARNED = 3, GAPS = [1, 3], CHECKUP = 21, SET = 8;
@@ -68,7 +68,7 @@ export function createSpelling(ctx) {
     playing++;
     try { source?.stop(); } catch {}
     source = null;
-    if ('speechSynthesis' in window) speechSynthesis.cancel();
+    hushVoice();
   }
   // Starter words are recorded in the Heart voice. Words a grown-up types use the iPad's own voice.
   async function sayWord() {
