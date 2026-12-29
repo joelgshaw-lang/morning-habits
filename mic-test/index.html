@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Mic test</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Mic test">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="../icons/apple-touch-icon.png">
+<style>
+  body { margin: 0; background: #fff8ee; color: #33261a; font: 20px/1.45 -apple-system, system-ui, sans-serif; }
+  main { max-width: 680px; margin: 0 auto; padding: max(24px, env(safe-area-inset-top)) 20px 60px; }
+  h1 { font-size: 32px; margin: 0 0 6px; } h2 { font-size: 23px; margin: 0 0 6px; } p { margin: 0 0 12px; }
+  section { background: #fff; border: 2px solid #f0dcc0; border-radius: 18px; padding: 18px; margin: 16px 0; }
+  button { font: inherit; font-weight: 700; min-height: 54px; padding: 10px 22px; border: 0; border-radius: 14px; background: #b34a00; color: #fff; }
+  button.quiet { background: #f3e3cc; color: #33261a; }
+  button:disabled { opacity: .55; }
+  input { font: inherit; box-sizing: border-box; width: 100%; min-height: 54px; padding: 8px 14px; border: 2px solid #b99b75; border-radius: 12px; margin-bottom: 12px; background: #fff; color: inherit; }
+  .out { margin: 14px 0 0; font-weight: 700; overflow-wrap: anywhere; } .out:empty { display: none; }
+  .good { color: #17692f; } .bad { color: #a3231a; }
+  .warn { background: #ffe9a8; border-radius: 14px; padding: 14px; }
+  audio { display: block; width: 100%; margin-top: 12px; }
+  li { margin-bottom: 8px; overflow-wrap: anywhere; }
+</style>
+</head>
+<body>
+<main>
+  <h1>🎤 Mic test</h1>
+  <p>Three quick tests. Say the word <b>because</b> each time.</p>
+  <button class="quiet" data-read="intro">🔊 Read to me</button>
+  <p class="warn" id="where" style="margin-top:14px"></p>
+
+  <section>
+    <h2>Test 1: Built-in listening</h2>
+    <p>Tap the button. If the iPad asks, tap Allow. Then say “because”.</p>
+    <button id="t1">🎤 Listen</button> <button class="quiet" data-read="one">🔊 Read to me</button>
+    <p class="out" id="o1" role="status"></p>
+  </section>
+
+  <section>
+    <h2>Test 2: The keyboard’s microphone</h2>
+    <p>Tap in the box. Tap the small 🎤 on the iPad’s keyboard and say “because”. Then tap Check.</p>
+    <input id="box" aria-label="Say the word here" placeholder="tap here, then the keyboard’s 🎤" autocomplete="off" autocapitalize="off">
+    <button id="t2">✓ Check</button> <button class="quiet" id="no2">There’s no 🎤</button> <button class="quiet" data-read="two">🔊 Read to me</button>
+    <p class="out" id="o2" role="status"></p>
+  </section>
+
+  <section>
+    <h2>Test 3: Recording</h2>
+    <p>Tap the button and say “because”. It records for 3 seconds. Then press play. The recording stays on this iPad.</p>
+    <button id="t3">⏺ Record</button> <button class="quiet" data-read="three">🔊 Read to me</button>
+    <p class="out" id="o3" role="status"></p>
+    <div id="play"></div>
+  </section>
+
+  <section>
+    <h2>Your results</h2>
+    <p>Close the app fully, open it again and repeat the tests once. Then take a screenshot of this box and send it to Claude.</p>
+    <ul id="log"></ul>
+    <button class="quiet" data-read="results">🔊 Read to me</button> <button class="quiet" id="clear">Start over</button>
+  </section>
+</main>
+<script>
+'use strict';
+const $ = (id) => document.getElementById(id);
+const KEY = 'mic-test';
+const icon = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+const place = icon ? 'home-screen icon' : 'browser';
+let store = { opens: 0, log: [] };
+try { store = JSON.parse(localStorage.getItem(KEY)) || store; } catch {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch {} };
+store.opens++; save();
+
+$('where').textContent = icon ? '✅ Opened from the home screen. This is the real test.'
+  : '👉 Not yet the real test. In Safari, tap Share, then Add to Home Screen. Then open “Mic test” from that icon.';
+
+function drawLog() {
+  $('log').replaceChildren(...(store.log.length ? store.log : ['No tests done yet.']).map((t) => {
+    const li = document.createElement('li'); li.textContent = t; return li;
+  }));
+}
+function result(n, ok, text) {
+  const o = $('o' + n);
+  o.className = 'out ' + (ok ? 'good' : 'bad');
+  o.textContent = (ok ? '✅ ' : '❌ ') + text;
+  store.log.push(`${ok ? '✅' : '❌'} Test ${n}, opening ${store.opens}, ${place}: ${text}`);
+  save(); drawLog();
+}
+
+// Read to me: recorded in the Heart voice.
+let clip = null;
+const hush = () => { if (clip) { clip.pause(); clip = null; } };
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-read]');
+  if (!b) return;
+  hush();
+  clip = new Audio(`audio/${b.dataset.read}.mp3`);
+  clip.play().catch(() => {});
+});
+
+// Test 1: the browser's own speech recognition.
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+$('t1').onclick = () => {
+  hush();
+  if (!SR) return result(1, false, 'This iPad has no built-in listening here.');
+  const b = $('t1'), r = new SR();
+  let finished = false;
+  const end = (ok, text) => {
+    if (finished) return;
+    finished = true; clearTimeout(timer); b.disabled = false; b.textContent = '🎤 Listen again';
+    try { r.abort(); } catch {}
+    result(1, ok, text);
+  };
+  const timer = setTimeout(() => end(false, 'Nothing came back after 15 seconds.'), 15000);
+  r.lang = 'en-AU'; r.interimResults = false; r.maxAlternatives = 3;
+  r.onresult = (e) => end(true, 'Heard: ' + [...e.results[0]].map((a) => `“${a.transcript.trim()}”`).join(' or '));
+  r.onerror = (e) => end(false, `Did not work (${e.error || 'unknown'}).`);
+  r.onend = () => end(false, 'Stopped without hearing a word.');
+  b.disabled = true; b.textContent = '👂 Listening… say “because”';
+  $('o1').textContent = '';
+  try { r.start(); } catch (e) { end(false, `Could not start (${e.name}).`); }
+};
+
+// Test 2: iPad keyboard dictation. Text that lands several letters at once was spoken (or pasted), not typed.
+let len = 0, jump = false;
+$('box').addEventListener('input', () => {
+  const n = $('box').value.length;
+  if (n - len > 1) jump = true;
+  if (!n) jump = false;
+  len = n;
+});
+$('t2').onclick = () => {
+  const v = $('box').value.trim();
+  if (!v) return result(2, false, 'The box was empty.');
+  result(2, true, `The box says “${v}” (${jump ? 'came in as a whole word' : 'came in letter by letter'}).`);
+  $('box').value = ''; len = 0; jump = false;
+};
+$('no2').onclick = () => result(2, false, 'No 🎤 on the keyboard.');
+
+// Test 3: a plain recording, kept in memory only.
+$('t3').onclick = async () => {
+  hush();
+  const b = $('t3');
+  if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) return result(3, false, 'Recording is not available here.');
+  b.disabled = true; $('o3').textContent = ''; $('play').replaceChildren();
+  let stream;
+  const done = (ok, text) => {
+    stream?.getTracks().forEach((t) => t.stop());
+    b.disabled = false; b.textContent = '⏺ Record again';
+    result(3, ok, text);
+  };
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    const rec = new MediaRecorder(stream), parts = [];
+    rec.ondataavailable = (e) => { if (e.data.size) parts.push(e.data); };
+    const stopped = new Promise((res, rej) => { rec.onstop = res; rec.onerror = () => rej(new Error('recorder')); });
+    rec.start(); b.textContent = '🔴 Recording… say “because”';
+    await new Promise((res) => setTimeout(res, 3000));
+    if (rec.state !== 'inactive') rec.stop();
+    await stopped;
+    const blob = new Blob(parts, { type: rec.mimeType });
+    if (!blob.size) return done(false, 'The recording was empty.');
+    const a = document.createElement('audio');
+    a.controls = true; a.src = URL.createObjectURL(blob);
+    $('play').append(a);
+    done(true, `Recorded ${Math.round(blob.size / 1024)} KB. Press play to check you can hear it.`);
+  } catch (e) { done(false, `Did not work (${e.name}).`); }
+};
+
+$('clear').onclick = () => {
+  store = { opens: 1, log: [] }; save(); drawLog();
+  for (const n of [1, 2, 3]) $('o' + n).textContent = '';
+  $('play').replaceChildren();
+};
+drawLog();
+</script>
+</body>
+</html>
