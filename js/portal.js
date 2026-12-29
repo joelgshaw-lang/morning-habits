@@ -272,6 +272,7 @@ export function createPortal(ctx) {
         <button class="del" data-up="${i}" ${i ? '' : 'disabled'} aria-label="Move up">⬆️</button>
         <button class="del" data-del-morning="${h.id}" aria-label="Remove">🗑</button></div>`).join('')}
       ${k.habits.some((h) => h.id === 'spelling') ? ctx.spelling().settingsHTML(k) : ''}
+      ${ctx.ask().settingsHTML(k)}
       <h3>Add a morning job for ${esc(k.name)}</h3>
       <div class="idea-list">${MORNING_IDEAS.filter((x) => !k.habits.some((h) => h.name === x.name)).map((x) => `<button class="idea" data-morning-idea="${esc(x.name)}" data-icon="${x.icon}">${x.icon} ${esc(x.name)}</button>`).join('')}</div>
       ${addForm('morning', false)}`;
@@ -525,6 +526,10 @@ export function createPortal(ctx) {
       if (ds.spellAdd && !box.value.trim()) return ctx.toast('Type a word first.');
       const said = ctx.spelling().settingsClick(ds, box);
       saveSettings(); draw(); return ctx.toast(said);
+    }
+    if (ds.askOn || ds.askStep || ds.askDel) {   // 🎤 (30 Dec 2026) "How do you spell…?"
+      const said = ctx.ask().settingsClick(ds);
+      saveSettings(); draw(); return said ? ctx.toast(said) : undefined;
     }
     if (ds.visit) {
       const row = VISIT_ROWS.find((r) => r[0] === ds.visit), v = visitSet();

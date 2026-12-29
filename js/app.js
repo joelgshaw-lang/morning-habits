@@ -7,6 +7,7 @@ import { markFresh, onlineWaiting, startAutoSave } from './backup.js';
 import { createQuick } from './quick.js';
 import { createGrow } from './grow.js';
 import { createSpelling } from './spelling.js';
+import { createAsk } from './ask-spell.js';
 import { fruitById } from './fruits.js';
 import { createFarm } from './farm.js';
 import { askPin, grownPinOk } from './pinpad.js';
@@ -140,6 +141,7 @@ async function refreshSummary() {
   if (!state.practice) state.practice = (await kvGet('practice')) || {};
   if (!state.grow) state.grow = (await kvGet('grow')) || {}; // 🌱 memory verses, plans, picture-it (grow.js) // 🏋️ practice drills: gold shards per child (portal.js)
   if (!state.spelling) state.spelling = (await kvGet('spelling')) || {};   // 🔤 how each spelling word is going (js/spelling.js)
+  if (!state.asked) state.asked = (await kvGet('asked')) || {};   // 🎤 words asked about (js/ask-spell.js)
   if (!state.farms) state.farms = (await kvGet('farms')) || {};
   if (!state.town) state.town = (await kvGet('town')) || { done: [], cur: null };   // 🏘️ the shared Town Square (js/town.js)
   await quick.growBonus(); // 🌱 fewer hard moments than the day before = bonus coins today
@@ -168,7 +170,7 @@ const portal = createPortal({
   version: () => state.appVersion || '', updateNow: () => updateNow(),
   quickSection: (k) => quick.sectionHTML(k), quickHandle: (b) => quick.handle(b), quickWaiting: (id) => quick.waitingFor(id).length,
   openRock: (id) => openRock(id), openRockTest: () => openRockTest(), rockWorldOn: () => rockWorldOn(),
-  sendToRock: (...a) => sendToRock(...a), spelling: () => spelling,
+  sendToRock: (...a) => sendToRock(...a), spelling: () => spelling, ask: () => ask,
 });
 const quick = createQuick({
   state, esc, kid: (id) => kid(id), clock, kvGet, kvSet, toast: (h) => toast(h), sheet: (...a) => sheet(...a), grownUp: (...a) => grownUp(...a),
@@ -188,8 +190,17 @@ const spelling = createSpelling({
   state, esc, todayKey: () => todayKey(), kvSet, chime: () => chime(), tone: (fn) => tone(fn),
   touch: () => { state.lastTouch = Date.now(); }, clockText: (id) => mmss(practiceMs(practiceOf(state.days[id], 'spelling'))),
   pause: (id) => pauseSpelling(id), done: () => { state.lastTouch = Date.now(); renderKid(); },
-  prizeOpen: (id) => prizeOpen(id), more: (id) => openMore(id),
+  prizeOpen: (id) => prizeOpen(id), more: (id) => openMore(id), asked: (id) => ask.words(id), askOn: (id) => ask.isOn(id),
+  askWord: async (id, extra) => {   // 🎤 from inside the practice: pause it, ask, then carry on where she was
+    await pauseSpelling(id);
+    ask.open(id, () => (extra ? openMore(id) : togglePractice(id, listFor(kid(id), 'morning').find((h) => h.id === 'spelling'))));
+  },
   moreText: (id) => mmss(Math.min(MORE_MS, practiceMs(state.days[id]?.more))),
+});
+// 🎤 "How do you spell…?" (30 Dec 2026, Joel): on the child's own column, any time of day.
+const ask = createAsk({
+  state, esc, todayKey: () => todayKey(), kvSet, chime: () => chime(),
+  touch: () => { state.lastTouch = Date.now(); }, done: () => { state.lastTouch = Date.now(); renderKid(); },
 });
 // 🌟 5 more minutes = an extra visit (30 Dec 2026, Joel): once her 5-minute job is done, Eliana (spelling) or Annabelle (reading)
 // can do 5 more minutes and pick one extra farm or building visit, once a day. It skips the hour's wait and the after-lunch rule.
@@ -1258,6 +1269,7 @@ function columnHTML(k, d, r) {
       <div class="col-main">${main}</div>
       ${fruitRow}
       ${moreBtnHTML(k, d, r)}
+      ${r === 'night' && d.wentUp ? '' : ask.btnHTML(k)}
       ${r === 'extras' ? `<div class="col-farm-line">${farm.tallyHTML(k.id)}<span class="col-goal">${farm.goalText(k.id, coinsOf(k.id))}</span></div>` : ''}
       ${rockBtn ? `<div class="col-play">${rockBtn}${farmBtn.replace('🐔 My farm', '<span>🐔 My farm</span>')}</div>` : ''}
       <div class="col-foot">
@@ -1423,6 +1435,7 @@ function tick() {
 
 function goHome() {
   if (spelling.isOpen()) pauseSpelling(state.kidId);
+  ask.close();
   document.querySelectorAll('.farm-ov').forEach((el) => el.remove());
   closeOverlay();
   state.kidId = null;
@@ -2151,6 +2164,7 @@ document.addEventListener('click', async (e) => {
     case 'go': return readySetGo();
     case 'fruit-time': unlockAudio(); return openFruitTime(kid());
     case 'more': return openMore(kid().id);
+    case 'ask-spell': unlockAudio(); state.lastTouch = Date.now(); return ask.open(kid().id);
     case 'fruit-skip': return skipFruitToday(kid());
     case 'fruit-badge': return sayBadge(kid());
     case 'undo': e.stopPropagation(); return undo(col?.dataset.col);

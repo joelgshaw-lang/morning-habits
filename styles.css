@@ -1527,3 +1527,18 @@ button.w2-it { pointer-events: auto; cursor: pointer; }
 /* 🌟 5 more minutes of spelling or reading for an extra visit (30 Dec 2026) */
 .farm-open.more-btn { width: 100%; background: #e0e7ff; }
 .more-pick { display: flex; gap: 12px; justify-content: center; margin: 14px 0; }
+
+/* 🎤 How do you spell…? (30 Dec 2026) */
+.farm-open.ask-btn { background: #fce7f3; }
+.ask-mic { width: 170px; height: 170px; flex: none; border: 0; border-radius: 50%; background: #ffe9a8; font-size: 84px; box-shadow: 0 8px 0 rgba(0, 0, 0, 0.25); }
+.ask-mic.on { background: #bbf7d0; animation: ask-pulse 1.2s ease-in-out infinite; }
+@keyframes ask-pulse { 50% { transform: scale(1.07); } }
+@media (prefers-reduced-motion: reduce) { .ask-mic.on { animation: none; } }
+.ask-row { flex-wrap: wrap; justify-content: center; }
+.ask-form { display: flex; gap: 10px; width: min(560px, 100%); }
+.ask-form input { flex: 1; min-width: 0; min-height: 62px; padding: 0 18px; border: 0; border-radius: 16px; background: #fff; color: #1b1d45; font: inherit; font-size: 26px; }
+.ask-list { display: flex; flex-direction: column; gap: 12px; width: min(560px, 100%); }
+.ask-note { background: #ffe9a8; color: #1b1d45; border-radius: 14px; padding: 10px 18px; }
+.ask-word { letter-spacing: 0.12em; overflow-wrap: anywhere; }
+.ask-screen:not(:has(.sp-keys)) > header { margin-bottom: auto; }
+.ask-screen:not(:has(.sp-keys)) > :last-child { margin-bottom: auto; }

@@ -35,3 +35,54 @@ export function utterance(text, rateScale = 1) {
 export function onVoicesReady(fn) {
   try { speechSynthesis.addEventListener('voiceschanged', fn); } catch {}
 }
+
+// ---------- recorded words for "How do you spell…?" (js/ask-spell.js) ----------
+const CLIPS = new URL('../audio/voice/', import.meta.url).href;   // clip names are relative to this folder ('../ask/w-because')
+let ac = null, turn = 0, playing = null, listening = false;
+function wake() {
+  try {
+    if (navigator.audioSession && !listening) navigator.audioSession.type = 'playback';   // play even with the silent switch on
+    ac ||= new (window.AudioContext || window.webkitAudioContext)();
+    if (ac.state !== 'running') ac.resume().catch(() => {});
+  } catch {}
+}
+/** While a child is talking to the app: 'playback' keeps the iPad's microphone shut. */
+export function setListening(on) {
+  wake();
+  listening = on;
+  try { if (navigator.audioSession) navigator.audioSession.type = on ? 'play-and-record' : 'playback'; } catch {}
+}
+/** Stops whatever is being said. */
+export function hush() {
+  turn++;
+  try { playing?.stop(); } catch {}
+  playing = null;
+  if ('speechSynthesis' in window) speechSynthesis.cancel();
+}
+/** Says a list of { text, clip }: the recording if there is one ('' = none), otherwise the iPad's voice. */
+export async function sayAloud(items) {
+  hush(); wake();
+  const mine = turn;
+  if (ac && ac.state !== 'running') await Promise.race([ac.resume().catch(() => {}), new Promise((r) => setTimeout(r, 500))]);
+  if (mine !== turn) return;
+  const load = (name) => fetch(`${CLIPS}${name}.mp3`).then((r) => { if (!r.ok) throw new Error('no clip'); return r.arrayBuffer(); }).then((b) => ac.decodeAudioData(b)).catch(() => null);
+  const parts = items.map(({ text, clip }) => ({ text, buf: clip && ac?.state === 'running' ? load(clip) : null }));
+  for (const p of parts) {
+    const buf = await p.buf;
+    if (mine !== turn) return;
+    await new Promise((done) => {
+      if (buf) {
+        playing = ac.createBufferSource();
+        playing.buffer = buf; playing.connect(ac.destination); playing.onended = done; playing.start();
+      } else if ('speechSynthesis' in window) {
+        const u = utterance(p.text, 0.85);
+        u.onend = u.onerror = done;
+        setTimeout(done, 3000 + p.text.length * 150);   // some iPads forget to say they have finished
+        speechSynthesis.speak(u);
+      } else done();
+    });
+    if (mine !== turn) return;
+    await new Promise((r) => setTimeout(r, 180));
+    if (mine !== turn) return;
+  }
+}

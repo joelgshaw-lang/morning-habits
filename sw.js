@@ -1,6 +1,6 @@
 // Offline support: serve from cache first, refresh the cache in the background.
 // Bump VERSION when you deploy a change so old files are cleared.
-const VERSION = 'v103';   // (30 Dec 2026) spelling opens again after it is done; 5 more minutes of spelling or reading earn an extra visit
+const VERSION = 'v104';   // (30 Dec 2026) 🎤 "How do you spell…?": ask, a test after 10 words, and the words join her spelling
 const CACHE = `morning-${VERSION}`;
 // The app itself. An update only installs if every one of these downloads, so keep this list short.
 const ASSETS = [
@@ -27,6 +27,8 @@ const ASSETS = [
   './js/voice.js',
   './js/spelling.js',
   './js/spelling-words.js',
+  './js/ask-spell.js',
+  './js/ask-words.js',
   './js/fruit.js',
   './js/fruits.js',
   './js/fruit-art.js',

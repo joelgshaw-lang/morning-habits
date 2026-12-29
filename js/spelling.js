@@ -8,7 +8,7 @@ import { STARTER } from './spelling-words.js';
 
 const LEARNED = 3, GAPS = [1, 3], CHECKUP = 21, SET = 8;
 const START = new Map(STARTER.map(([w, line]) => [w.toLowerCase(), line]));
-const keyOf = (w) => w.toLowerCase().replace(/[’‘]/g, "'").replace(/\s+/g, ' ').trim();
+export const keyOf = (w) => w.toLowerCase().replace(/[’‘]/g, "'").replace(/\s+/g, ' ').trim();
 export const clipName = (w) => keyOf(w).replace(/'/g, '_').replace(/ /g, '-');
 
 /** Splits what a grown-up typed ("because, friend") into words. Returns { good, bad }. */
@@ -49,12 +49,19 @@ export function missedPart(right, typed) {
   return [right.slice(0, from), right.slice(from, to), right.slice(to)];
 }
 
+const ROWS = ['qwertyuiop', 'asdfghjkl', "zxcvbnm'"];
+/** The app's own letter keys (also used by js/ask-spell.js). */
+export const keysHTML = (esc) => `<div class="sp-keys">${ROWS.map((r, i) => `<div>${[...r].map((c) => `<button data-key="${esc(c)}">${esc(c)}</button>`).join('')}${i === 2 ? '<button class="wide" data-key="back" aria-label="Rub out">⌫</button>' : ''}</div>`).join('')}
+    <div><button class="space" data-key=" ">space</button><button class="go" data-key="enter">✓ Check</button></div></div>`;
+
 export function createSpelling(ctx) {
   const { state, esc } = ctx;
   let el = null, s = null, source = null, playing = 0;
   const today = () => ctx.todayKey();
   const recs = () => ((state.spelling ||= {})[s.id] ||= {});
   const own = (id) => state.settings.spellWords?.[id] || [];
+  // Words she asked how to spell come first (js/ask-spell.js), then the grown-ups' list.
+  const mine = (id) => { const asked = ctx.asked?.(id) || [], had = new Set(asked.map(keyOf)); return [...asked, ...own(id).filter((w) => !had.has(keyOf(w)))]; };
   const word = () => s.queue[0];
 
   function hush() {
@@ -90,7 +97,7 @@ export function createSpelling(ctx) {
     s.typed = ''; s.wrong = '';
     if (!s.queue.length) {   // time left: the ones she missed, then a new set
       const again = [...s.missed]; s.missed = [];
-      s.queue = again.length ? again : pickWords(own(s.id), recs(), today());
+      s.queue = again.length ? again : pickWords(mine(s.id), recs(), today());
       if (!again.length && s.queue.every((w) => s.seen.has(keyOf(w)))) s.queue.sort(() => Math.random() - 0.5);
     }
     s.phase = recs()[keyOf(word())] ? 'type' : 'look';
@@ -114,9 +121,7 @@ export function createSpelling(ctx) {
     setTimeout(() => { if (s === now && s.phase === 'right') { s.queue.shift(); next(); } }, 1100);
   }
 
-  const ROWS = ['qwertyuiop', 'asdfghjkl', "zxcvbnm'"];
-  const keys = () => `<div class="sp-keys">${ROWS.map((r, i) => `<div>${[...r].map((c) => `<button data-key="${esc(c)}">${esc(c)}</button>`).join('')}${i === 2 ? '<button class="wide" data-key="back" aria-label="Rub out">⌫</button>' : ''}</div>`).join('')}
-    <div><button class="space" data-key=" ">space</button><button class="go" data-key="enter">✓ Check</button></div></div>`;
+  const keys = () => keysHTML(esc);
 
   function draw() {
     if (!el) return;
@@ -143,7 +148,7 @@ export function createSpelling(ctx) {
         ${blank ? `<p class="sp-line">${esc(blank)}</p>` : ''}${box}${keys()}`;
     }
     el.innerHTML = `<div class="prayer-screen sp-screen"><header><b>🔤 Spelling</b>
-      ${s.phase === 'end' ? '' : s.extra ? `<span>${ctx.prizeOpen(s.id) ? `⏱ <span data-more="${s.id}">${ctx.moreText(s.id)}</span> of 5:00 for an extra visit` : '⭐ Extra practice'}</span><button class="btn calm-secondary" data-sp="pause">✓ Finish</button>` : `<span>⏱ <span data-practice="${s.id}:spelling">${ctx.clockText(s.id)}</span> of 5:00</span><button class="btn calm-secondary" data-sp="pause">⏸ Stop for now</button>`}</header>${body}</div>`;
+      ${s.phase !== 'end' && ctx.askOn(s.id) ? '<button class="btn calm-secondary" data-sp="ask">🎤 Ask a word</button>' : ''}${s.phase === 'end' ? '' : s.extra ? `<span>${ctx.prizeOpen(s.id) ? `⏱ <span data-more="${s.id}">${ctx.moreText(s.id)}</span> of 5:00 for an extra visit` : '⭐ Extra practice'}</span><button class="btn calm-secondary" data-sp="pause">✓ Finish</button>` : `<span>⏱ <span data-practice="${s.id}:spelling">${ctx.clockText(s.id)}</span> of 5:00</span><button class="btn calm-secondary" data-sp="pause">⏸ Stop for now</button>`}</header>${body}</div>`;
   }
 
   function press(c) {
@@ -169,6 +174,7 @@ export function createSpelling(ctx) {
     const a = b.dataset.sp;
     if (a === 'say') return sayWord();
     if (a === 'cover') { s.phase = 'type'; draw(); return hush(); }
+    if (a === 'ask') return ctx.askWord(s.id, s.extra);   // the clock waits while she asks
     if (a === 'pause') return ctx.pause(s.id);
     if (a === 'more') { const id = s.id; close(); return ctx.more(id); }
     if (a === 'close') { close(); return ctx.done(); }
@@ -178,7 +184,7 @@ export function createSpelling(ctx) {
   function open(id, extra = false) {
     close();
     s = { id, extra, queue: [], missed: [], seen: new Set(), right: 0, tries: 0, typed: '', wrong: '', phase: '' };
-    s.queue = pickWords(own(id), recs(), today());
+    s.queue = pickWords(mine(id), recs(), today());
     el = document.createElement('div');
     el.className = 'sp-ov';
     el.addEventListener('click', onClick);
