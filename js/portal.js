@@ -271,6 +271,7 @@ export function createPortal(ctx) {
       ${k.habits.map((h, i) => `<div class="job-row-edit"><span class="ji">${h.icon}</span><b>${esc(h.name)}${h.type === 'timer' ? ' ⏱' : ''}</b>
         <button class="del" data-up="${i}" ${i ? '' : 'disabled'} aria-label="Move up">⬆️</button>
         <button class="del" data-del-morning="${h.id}" aria-label="Remove">🗑</button></div>`).join('')}
+      ${k.habits.some((h) => h.id === 'spelling') ? ctx.spelling().settingsHTML(k) : ''}
       <h3>Add a morning job for ${esc(k.name)}</h3>
       <div class="idea-list">${MORNING_IDEAS.filter((x) => !k.habits.some((h) => h.name === x.name)).map((x) => `<button class="idea" data-morning-idea="${esc(x.name)}" data-icon="${x.icon}">${x.icon} ${esc(x.name)}</button>`).join('')}</div>
       ${addForm('morning', false)}`;
@@ -518,6 +519,12 @@ export function createPortal(ctx) {
       const off = state.settings.noStart || [];
       state.settings.noStart = off.includes(ds.startWho) ? off.filter((x) => x !== ds.startWho) : [...off, ds.startWho];
       saveSettings(); draw(); return ctx.render();   // today follows the change straight away
+    }
+    if (ds.spellAdd || ds.spellDel) {   // 🔤 (30 Dec 2026) her own spelling words
+      const box = el.querySelector('[data-spell-in]');
+      if (ds.spellAdd && !box.value.trim()) return ctx.toast('Type a word first.');
+      const said = ctx.spelling().settingsClick(ds, box);
+      saveSettings(); draw(); return ctx.toast(said);
     }
     if (ds.visit) {
       const row = VISIT_ROWS.find((r) => r[0] === ds.visit), v = visitSet();

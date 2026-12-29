@@ -1,5 +1,15 @@
 # Morning Habits app: status
 
+Updated 30 Dec 2026 (app v102, pushed 30 Dec after Joel's "yes go"; Joel to check on the iPad).
+
+### 🔤 Eliana's 5 minutes of spelling (30 Dec 2026, v102)
+- **What:** the "Spelling drills" job was only a timer (v98). Now it opens a practice screen: look, cover, spell; then hear it and spell it. A miss shows the tricky part in yellow, she types it once, and it comes back. Right on 3 different days = learned; check-up 3 weeks later. The job ticks itself at 5 minutes; the clock only runs while the screen is open.
+- **Her words:** Grown-ups → ⚙️ Settings → Morning jobs → Eliana (`settings.spellWords`). They come first; 48 starter words fill up. Progress is kv `spelling`, so it is in the online backup.
+- **Not linked to Spelling Quest:** her tricky words live only on her iPad there (no FAMILY_CODE in Netlify, online store empty on 30 Dec). Copy them across by hand from the tricky-word list on its home screen.
+- **Voice:** starter words recorded in Heart (audio/spelling/); words grown-ups add use the iPad's voice.
+- **Code:** js/spelling.js, js/spelling-words.js. Own letter keys, so the iPad can't suggest answers.
+- **Tested** on localhost with pretend data, sideways and upright. **Not tried:** the real iPad (sound, key size).
+
 Updated 28 Dec 2026 (app v101, pushed 28 Dec after Joel's yes; Joel to check on the iPad).
 
 ### 🏝️ Bigger island (28 Dec 2026, v101)

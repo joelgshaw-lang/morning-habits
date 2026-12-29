@@ -8,9 +8,10 @@ export const GROWN_MINUTES = 3;
 // 28 Dec 2026 (Joel's dictated notes of 27 Dec): "five minutes of reading with a parent" for Annabelle and "five minutes of spelling
 // drills" for Eliana. Timed morning jobs like Singing: tap to start, the job ticks itself at 5 minutes. app.js (addNewJobs) puts them
 // on a saved list once, so a grown-up who takes one off in Grown-ups keeps it off. say: what the child hears when it starts.
+// 30 Dec 2026: Eliana's spelling job opens its own practice screen in this app (js/spelling.js).
 export const NEW_JOBS = {
   annabelle: [{ id: 'readparent', name: 'Read with a parent', icon: '📚', type: 'practice', minutes: 5, say: 'Find Mum or Dad and a good book.' }],
-  eliana: [{ id: 'spelling', name: 'Spelling drills', icon: '🔤', type: 'practice', minutes: 5, say: 'Open your Spelling Quest app and do your Daily Quest.' }],
+  eliana: [{ id: 'spelling', name: 'Spelling drills', icon: '🔤', type: 'practice', minutes: 5, say: '' }],
 };
 
 const baseHabits = (chore) => [

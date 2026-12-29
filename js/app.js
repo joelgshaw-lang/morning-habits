@@ -6,6 +6,7 @@ import { createPortal } from './portal.js';
 import { markFresh, onlineWaiting, startAutoSave } from './backup.js';
 import { createQuick } from './quick.js';
 import { createGrow } from './grow.js';
+import { createSpelling } from './spelling.js';
 import { fruitById } from './fruits.js';
 import { createFarm } from './farm.js';
 import { askPin, grownPinOk } from './pinpad.js';
@@ -138,6 +139,7 @@ async function refreshSummary() {
   if (!state.quickLog) state.quickLog = (await kvGet('quickLog')) || []; // 🪙± moments from the front board (quick.js)
   if (!state.practice) state.practice = (await kvGet('practice')) || {};
   if (!state.grow) state.grow = (await kvGet('grow')) || {}; // 🌱 memory verses, plans, picture-it (grow.js) // 🏋️ practice drills: gold shards per child (portal.js)
+  if (!state.spelling) state.spelling = (await kvGet('spelling')) || {};   // 🔤 how each spelling word is going (js/spelling.js)
   if (!state.farms) state.farms = (await kvGet('farms')) || {};
   if (!state.town) state.town = (await kvGet('town')) || { done: [], cur: null };   // 🏘️ the shared Town Square (js/town.js)
   await quick.growBonus(); // 🌱 fewer hard moments than the day before = bonus coins today
@@ -166,7 +168,7 @@ const portal = createPortal({
   version: () => state.appVersion || '', updateNow: () => updateNow(),
   quickSection: (k) => quick.sectionHTML(k), quickHandle: (b) => quick.handle(b), quickWaiting: (id) => quick.waitingFor(id).length,
   openRock: (id) => openRock(id), openRockTest: () => openRockTest(), rockWorldOn: () => rockWorldOn(),
-  sendToRock: (...a) => sendToRock(...a),
+  sendToRock: (...a) => sendToRock(...a), spelling: () => spelling,
 });
 const quick = createQuick({
   state, esc, kid: (id) => kid(id), clock, kvGet, kvSet, toast: (h) => toast(h), sheet: (...a) => sheet(...a), grownUp: (...a) => grownUp(...a),
@@ -180,6 +182,23 @@ const grow = createGrow({
   chime: () => chime(), toast: (h) => toast(h), renderKid: () => renderKid(), grownUp: (...a) => grownUp(...a),
   sendToRock: (...a) => sendToRock(...a), fast: () => clock.fastTimers(),
 });
+
+// 🔤 5 minutes of spelling (30 Dec 2026): the timed job opens a practice screen, and its clock only runs while that is open.
+const spelling = createSpelling({
+  state, esc, todayKey: () => todayKey(), kvSet, chime: () => chime(), tone: (fn) => tone(fn),
+  touch: () => { state.lastTouch = Date.now(); }, clockText: (id) => mmss(practiceMs(practiceOf(state.days[id], 'spelling'))),
+  pause: (id) => pauseSpelling(id), done: () => { state.lastTouch = Date.now(); renderKid(); },
+});
+async function pauseSpelling(id) {
+  spelling.close();
+  const d = state.days[id], p = practiceOf(d, 'spelling');
+  if (!p?.start) return;
+  p.acc += Date.now() - p.start;
+  p.start = null;
+  await dayPut(d);
+  updateWakeLock();
+  renderKid();
+}
 
 // ---------- Build on the Rock (docs/rock/play.html in live mode, shown in a frame) ----------
 // Real life sends it pieces through a small inbox in localStorage (the page collects them):
@@ -1332,6 +1351,7 @@ function tick() {
 // ---------- actions ----------
 
 function goHome() {
+  if (spelling.isOpen()) pauseSpelling(state.kidId);
   document.querySelectorAll('.farm-ov').forEach((el) => el.remove());
   closeOverlay();
   state.kidId = null;
@@ -1668,6 +1688,13 @@ async function togglePractice(id, h) {
   if (!d) return;
   if (defaultTab() !== 'morning') return toast(`${h.icon} ${h.name} is a morning job.`);
   const p = ((d.practice ||= {})[h.id] ||= { acc: 0, start: null });
+  if (h.id === 'spelling') {   // 🔤 opens the practice screen
+    p.start = Date.now(); unlockAudio(); state.lastTouch = Date.now();
+    spelling.open(id);
+    await dayPut(d);
+    updateWakeLock();
+    return;
+  }
   if (p.start) { p.acc += Date.now() - p.start; p.start = null; speakFor(id, `${h.name} paused.`); }
   else { p.start = Date.now(); unlockAudio(); speakFor(id, `${h.name} timer started. ${h.minutes} minutes! ${h.say || ''}`); if (h.say) toast(`${h.icon} ${esc(h.say)}`); }
   state.lastTouch = Date.now();
@@ -1729,6 +1756,7 @@ async function completePractice(id, h) {
   await dayPut(d);
   const before = state.sum;
   await refreshSummary();
+  if (h.id === 'spelling') spelling.finish(id);
   afterDone(id, h.id, false, 'morning');
   coinNews(before, id);
   if (h.bonusTo) setTimeout(() => speakFor(id, `Keep going for bonus coins, up to ${h.bonusTo} minutes!`), 2500);
@@ -2178,6 +2206,7 @@ async function init() {
   for (const k of state.settings.kids) {
     const d = await loadDay(k.id);
     if (d.prayerRun) state.runs[k.id] = d.prayerRun;
+    if (d.practice?.spelling?.start) { d.practice.spelling.start = null; await dayPut(d); }   // the app closed mid-spelling: that clock never runs on its own
   }
   updateWakeLock();
 
@@ -2197,6 +2226,7 @@ async function init() {
   await render();
   startAutoSave(() => state.appVersion || '');   // ☁️ js/backup.js
   if (onlineWaiting()) setTimeout(() => toast('☁️ New on this iPad? Grown-ups can bring back the family\'s saves: Grown-ups → ⚙️ Settings → 🔄 App.'), 2500);
+  document.addEventListener('visibilitychange', () => { if (document.hidden && spelling.isOpen()) pauseSpelling(state.kidId); });
   setInterval(tick, 1000);
   setInterval(checkRuns, 250);
   if (dev !== null && dev !== '0' && !devOn() && (await grownUp('turn on dev mode (fake time)'))) {
