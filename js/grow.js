@@ -12,22 +12,22 @@
 //      Finishing sends a precious stone in that fruit's colour to Build on the Rock (once a day).
 // Saved in IndexedDB as 'grow': { [kidId]: { verse, learned: [ids], practiced: {day: 1}, plans: {day: {fruit}}, pictured: {day: 1} } }
 
+import '../docs/rock-world/bible.js';
 import { FRUITS, fruitById } from './fruits.js';
 import { STORIES } from './stories.js';
 
-// Kid wording (Joel's list, 21 Nov 2026). Change the words or order here; the game follows.
+// Joel's list, 21 Nov 2026. The whole verse in the New King James Version since 30 Dec 2026 (docs/rock-world/bible.js); `mean` explains
+// an old word. Keep the ids and the order: each child's place in the list and what they have learned are saved by them.
 export const VERSES = [
-  { id: 'fruit', ref: 'Galatians 5:22–23', text: 'The fruit of the Spirit is love, joy, peace, patience, kindness, goodness, faithfulness, gentleness and self-control.' },
-  { id: 'complain', ref: 'Philippians 2:14', text: 'Do everything without complaining or arguing.' },
-  { id: 'vine', ref: 'John 15:5', text: 'I am the vine; you are the branches. If you stay joined to me, you will bear much fruit.' },
-  { id: 'fire', ref: '1 Corinthians 3:13', text: 'The fire will test what kind of work each one has done.' },
-  { id: 'disciples', ref: 'Matthew 28:19–20', text: 'Go and make disciples of all nations. And surely I am with you always.' },
-  { id: 'glory', ref: '2 Corinthians 3:18', text: 'With unveiled faces we all see the glory of the Lord, and we are being changed to be more like him.' },
-  // 24 Nov 2026 (Joel's list): added at the end so nobody's place in the list moves.
-  { id: 'earth', ref: 'Habakkuk 2:14', text: 'The earth will be filled with the knowledge of the glory of the Lord, as the waters cover the sea.' },
-  // 25 Nov 2026 (Joel's reminders): "do it all for the glory of God". Added at the end for the same reason.
-  { id: 'allglory', ref: '1 Corinthians 10:31', text: 'Whatever you do, do it all for the glory of God.' },
-];
+  { id: 'fruit', ref: 'Galatians 5:22–23', mean: 'Longsuffering is an old word for patience.' },
+  { id: 'complain', ref: 'Philippians 2:14', mean: 'Disputing means arguing.' },
+  { id: 'vine', ref: 'John 15:5', mean: 'Abide means stay close.' },
+  { id: 'fire', ref: '1 Corinthians 3:13' },
+  { id: 'disciples', ref: 'Matthew 28:19–20', mean: 'Observe means obey. Lo means look!' },
+  { id: 'glory', ref: '2 Corinthians 3:18', mean: 'Beholding means looking at. Transformed means changed.' },
+  { id: 'earth', ref: 'Habakkuk 2:14' },
+  { id: 'allglory', ref: '1 Corinthians 10:31' },
+].map((v) => ({ ...v, text: globalThis.BIBLE.text(v.ref) }));
 const STORY_COINS = 1;   // once a day, for listening to the story and answering the questions
 const PRACTICE_COINS = 1;
 const LEARNED_COINS = 10;
@@ -145,14 +145,15 @@ export function createGrow(ctx) {
     const draw = () => `<h2>📖 ${esc(v.ref)}</h2>
       <div class="verse-steps">${[0, 1, 2, 3].map((s) => `<i class="${s <= step ? 'on' : ''}"></i>`).join('')}</div>
       <p class="verse-say">${STEP_SAY[step]}</p>
-      <div class="verse-text">${maskWords(v.text, step)}</div>
-      <div class="verse-ref">${esc(v.ref)}</div>
+      <div class="verse-text${v.text.length > 170 ? ' long' : ''}">${maskWords(v.text, step)}</div>
+      <div class="verse-ref">${esc(v.ref)} <small>NKJV</small></div>
+      ${v.mean && step === 0 ? `<p class="pf-note">💡 ${esc(v.mean)}</p>` : ''}
       <div class="grow-actions">
         ${step === 0 ? '<button class="farm-btn" data-v="read">🔊 Read it to me</button>' : ''}
         <button class="farm-btn ok" data-v="next">${step < 3 ? 'I said it! Next ›' : '✓ I said it all!'}</button>
       </div>
       <button class="farm-btn small" data-v="close">Not now</button>`;
-    ctx.speakFor(id, `${v.text} ${v.ref}.`);
+    ctx.speakFor(id, `${v.text} ${v.ref}.${v.mean ? ` ${v.mean}` : ''}`);
     const el = ctx.sheet(draw(), async (e) => {
       const peek = e.target.closest('[data-peek]');
       if (peek) { peek.textContent = peek.dataset.peek; peek.classList.add('peeked'); return; }
@@ -160,7 +161,7 @@ export function createGrow(ctx) {
       if (!b) return;
       const w = b.dataset.v;
       if (w === 'close') return el.remove();
-      if (w === 'read') return ctx.speak(`${v.text} ${v.ref}.`, true);
+      if (w === 'read') return ctx.speak(`${v.text} ${v.ref}.${v.mean ? ` ${v.mean}` : ''}`, true);
       if (step < 3) { step++; el.querySelector('.farm-sheet').innerHTML = draw(); ctx.speakFor(id, STEP_SAY[step]); return; }
       el.remove();
       await practised(id, v);
@@ -193,7 +194,7 @@ export function createGrow(ctx) {
     const k = ctx.kid(id), v = verseOf(id);
     if (!(await ctx.grownUp('hear the memory verse'))) return;
     const el = ctx.sheet(`<h2>🙋 ${esc(k.name)}: ${esc(v.ref)}</h2>
-      <div class="verse-text">${esc(v.text)}</div>
+      <div class="verse-text${v.text.length > 170 ? ' long' : ''}">${esc(v.text)}</div>
       <p class="pf-note">Did ${esc(k.name)} say it all, with no peeking? A little help with one word is fine.</p>
       <div class="grow-actions"><button class="farm-btn ok" data-y="yes">✓ Said it all (🪙 ${LEARNED_COINS})</button><button class="farm-btn" data-y="no">↺ Nearly! Keep practising</button></div>`, async (e) => {
       const b = e.target.closest('[data-y]');

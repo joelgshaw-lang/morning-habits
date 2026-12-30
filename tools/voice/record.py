@@ -21,9 +21,9 @@ def record(o):
     for attempt in range(3):
         try:
             g = voice.call("/generate", {"profile_id": voice.profile("af_heart"), "text": o["say"], "language": "en", "engine": "kokoro"}, timeout=600)
-            for _ in range(1200):
+            for _ in range(1500):   # it may be busy with another chat’s recordings. Ask gently (every 2 s): asking faster froze Voicebox on 30 Dec 2026
                 if g.get("status") in ("completed", "failed"): break
-                time.sleep(0.15); g = voice.call(f"/history/{g['id']}")
+                time.sleep(2); g = voice.call(f"/history/{g['id']}")
             if g.get("status") != "completed": raise RuntimeError(g.get("error") or g.get("status"))
             wav = voice.call(f"/history/{g['id']}/export-audio", timeout=120)
             break

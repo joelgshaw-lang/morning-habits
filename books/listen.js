@@ -4,7 +4,13 @@
 // follow() decides what has been read. It is plain sums with no screen or microphone, so it can be tested with node.
 import { HOMOPHONES } from '../js/ask-words.js';
 
+import { sounds } from './sounds.js';
+
 export const TRIES = 4;
+// 🔍 Sounding out (30 Dec 2026, Joel). Stuck on a word for PAUSE ms, or one wrong go: the word pops up big, cut into its sounds, and
+// each sound lights up in turn. The iPad keeps listening and says nothing, so she gets to work it out. A second wrong go, or SLOW ms more
+// with no reading: Heart says it slowly while the sounds light up. After TRIES goes she is told the word and moves on, as before.
+export const PAUSE = 5000, FIRST = 8000, SLOW = 7000;
 
 export const pageText = (s) => [s.c, ...(s.t || []), s.big, ...(s.t2 || [])].filter(Boolean).join(' ');
 /** A word with no capitals, marks or stretched letters: “Meeeow.” -> meow, Uh-oh -> uhoh. */
@@ -105,8 +111,12 @@ const CSS = `.w{border-radius:.22em;transition:background .15s,color .15s}.liste
 /* over the picture, never over the words */
 #ear{position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:5;width:max-content;max-width:92vw;padding:10px 20px;border-radius:24px;background:var(--ink);color:#fff;font:700 19px/1.3 Grandstander,"Comic Sans MS",sans-serif;text-align:center;pointer-events:none}
 #ear:empty{display:none}button#mic[aria-pressed=true]{background:#ffb8a8}
+#sound{position:fixed;z-index:4;left:50%;top:22%;transform:translate(-50%,-50%);max-width:94vw;padding:18px 26px 14px;border:4px solid var(--lemon);border-radius:28px;background:#fff;color:var(--ink);box-shadow:0 10px 30px #22304a40;text-align:center;font:700 17px/1.3 Grandstander,"Comic Sans MS",sans-serif;height:auto}
+#sound[hidden]{display:none}#sound b{display:flex;justify-content:center;gap:.14em;margin-bottom:8px;font:700 var(--big,84px)/1.15 Andika,"Comic Sans MS",sans-serif}
+#sound i{font-style:normal;padding:0 .06em;border-bottom:.09em solid #9fd3cf;border-radius:.1em;transition:background .15s,transform .15s}#sound i.tricky{color:#b4500b;border-color:#ffb066}
+#sound i.lit{background:var(--lemon);transform:translateY(-.05em)}#sound i.tricky.lit{background:#ffd9b0}
 @media(max-width:700px){nav{flex-wrap:wrap;justify-content:center}}
-@media(min-aspect-ratio:1/1){#ear{left:21.5%;max-width:40vw}}`;
+@media(min-aspect-ratio:1/1){#ear{left:21.5%;max-width:40vw}#sound{left:21.5%;top:46%;max-width:41vw}}`;
 
 /** Adds "I'll read" to a book. pages: the .txt of each page. page(): which is showing. go(i): turn to it. first, last: the story pages. quiet(): stop "Read to me". */
 export function addListening({ pages, page, go, first, last, button, quiet, audio }) {
@@ -115,6 +125,7 @@ export function addListening({ pages, page, go, first, last, button, quiet, audi
   const host = top.readingHost || {}, SR = top.SpeechRecognition || top.webkitSpeechRecognition;
   document.head.append(Object.assign(document.createElement('style'), { textContent: CSS }));
   const ear = Object.assign(document.createElement('div'), { id: 'ear' }); ear.setAttribute('role', 'status'); document.body.append(ear);
+  const card = Object.assign(document.createElement('button'), { id: 'sound', type: 'button', hidden: true }); document.body.append(card);
   let noteTimer = 0;
   const note = (t, ms = 0) => { clearTimeout(noteTimer); ear.textContent = t; if (ms) noteTimer = setTimeout(() => { ear.textContent = ''; }, ms); };
   if (!SR) { button.remove(); return { note, stop() {}, turned() {} }; }
@@ -136,6 +147,7 @@ export function addListening({ pages, page, go, first, last, button, quiet, audi
   let on = false, sr = null, n = -1, words = [], read = [], before = [], start = null, said = [], skip = 0, at = 0;
   let goes = 0, counted = 0, goAt = 0, busy = false, settle = 0, lastHeard = 0, was0 = 0, quick = 0, turning = 0, ac = null, job = 0;
   let turns = null, live = false, playing = null;
+  let shown = -1, slowed = false, still = 0, cardAt = 0, lighting = 0;   // the sounding-out card: which word, was it said slowly yet, since when has nothing happened
   const files = {};
   const load = (f) => (files[f] ||= fetch(audio + f).then((r) => { if (!r.ok) throw 0; return f.endsWith('.json') ? r.json() : r.arrayBuffer(); }).catch(() => { delete files[f]; return null; }));
   // Take turns: whose word is it? Counted through the whole story, so the numbers carry on over the page.
@@ -150,7 +162,51 @@ export function addListening({ pages, page, go, first, last, button, quiet, audi
       s.classList.toggle('again', on && i === at && !busy && goes > 0 && (!words[i].small || goes > 1));
     });
   }
+  // ---------- 🔍 the sounding-out card ----------
+  const lightUp = (k) => [...card.querySelectorAll('i')].forEach((el, i) => el.classList.toggle('lit', i === k));
+  function showCard(i) {
+    clearInterval(lighting);
+    const text = spans[n][i].textContent, bits = sounds(text), word = bits.map((b) => b.t).join('');
+    if (shown !== i) { slowed = false; cardAt = Date.now(); }
+    shown = i; card.replaceChildren();
+    const b = document.createElement('b');
+    b.append(...bits.map((x) => { const el = document.createElement('i'); el.textContent = x.t; if (x.tricky) el.className = 'tricky'; return el; }));
+    const say = document.createElement('span'); say.textContent = '🐢 Tap to hear it slowly';
+    card.append(b, say); card.setAttribute('aria-label', `${word}. Tap to hear it slowly`); card.hidden = false;
+    // As big as fits over the picture.
+    let size = 104; do card.style.setProperty('--big', `${size}px`); while (b.scrollWidth > b.clientWidth + 1 && (size -= 6) > 30);
+    if (bits.length > 1) { let k = 0; lighting = setInterval(() => { lightUp(k < bits.length ? k : -1); if (++k > bits.length + 2) k = 0; }, 650); }
+  }
+  const hideCard = () => { clearInterval(lighting); card.hidden = true; shown = -1; slowed = false; };
+  // Heart says it stretched out, each sound lighting up as it goes. The microphone is off meanwhile, so the iPad doesn't hear itself.
+  async function slowly() {
+    if (busy || shown < 0) return;
+    busy = true; slowed = true; const mine = ++job, i = shown, bits = [...card.querySelectorAll('i')];
+    quietMic(); paint(); clearInterval(lighting); lightUp(-1); note('👂 Listen to the sounds');
+    const b64 = (await load('words-slow.json'))?.[key(spans[n][i].textContent)];
+    if (mine !== job) return;
+    const len = bits.map((el) => el.textContent.length + 1), all = len.reduce((a, b) => a + b, 0);
+    const light = (now, long) => { let left = Math.min(1, now / (long - 0.1)) * all, k = 0; while (k < len.length - 1 && left > len[k]) left -= len[k++]; lightUp(k); };
+    if (!b64 || !await play(Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)).buffer, 0, 0, light)) if (mine === job) await say(i);
+    if (mine !== job) return;
+    busy = false; live = false; lastHeard = still = cardAt = Date.now(); note('🎤 Now you say it', 2500);
+    showCard(i); carryOn();
+  }
+  card.onclick = (e) => { e.stopPropagation(); if (on) slowly(); };
+  // She has stopped. If the iPad is waiting for a little word ("a"), the one after it is what she is stuck on.
+  function stuckOn() {
+    if (words[at].small && words[at + 1] && !words[at + 1].small && !read[at + 1] && !theirs(at + 1)) { read[at] = true; at++; goes = counted = 0; start = [...read]; skip = said.length; paint(); }
+    return at;
+  }
+  setInterval(() => {
+    if (!on || busy || !live || at >= words.length || theirs(at) || document.hidden) return;
+    const quietFor = Date.now() - Math.max(still, lastHeard);
+    if (shown < 0) { if (quietFor > (at ? PAUSE : FIRST)) showCard(stuckOn()); }
+    else if (!slowed && Date.now() - Math.max(cardAt, lastHeard) > SLOW) slowly();
+  }, 250);
+
   function openPage(i) {
+    hideCard(); still = Date.now();
     if (n >= 0) spans[n].forEach((s) => s.classList.remove('now', 'again', 'saying'));
     before = n >= 0 && i === n + 1 ? words.slice(-6) : [];
     n = i; words = pageWords(spans[n].map((s) => s.textContent), names); read = words.map(() => false);
@@ -177,14 +233,19 @@ export function addListening({ pages, page, go, first, last, button, quiet, audi
       const end = turnEnd(at);
       if (end - at <= 2 && words.slice(at, end).every((w) => w.small) && !best.misses) { for (let i = at; i < end; i++) read[i] = true; at = read.indexOf(false); if (at < 0) at = words.length; }
     }
-    if (at !== was) { goes = counted = 0; note(''); }
+    if (at !== was) { goes = counted = 0; still = Date.now(); note(''); if (shown < at || read[shown]) hideCard(); }
     if (at === words.length || theirs(at)) return carryOn();
     // Bits of one wrong go often arrive as two or three words, so what comes together counts once.
     if (best.at === at && best.misses > counted) {
       counted = best.misses;
       if (Date.now() - goAt > 1000) { goes++; goAt = Date.now(); }
+      if (goes > 1 && goes < TRIES && words[at].small) { const g = goes; if (stuckOn() !== was) goes = g; }   // "the" was right, the word after it is the hard one
       if (goes >= TRIES) return help(at, true);
-      if (!words[at].small || goes > 1) note('Try the orange word again');
+      if (!words[at].small || goes > 1) {
+        note('Try the orange word again');
+        if (shown !== at) showCard(at);
+        else if (goes > 1 && !slowed) { paint(); return slowly(); }
+      }
     }
     paint();
   }
@@ -221,7 +282,7 @@ export function addListening({ pages, page, go, first, last, button, quiet, audi
       const long = (to || sound.duration) - from, src = playing = ac.createBufferSource(), edge = ac.createGain(), t = ac.currentTime + 0.03;
       src.buffer = sound; src.connect(edge); edge.connect(ac.destination);
       edge.gain.setValueAtTime(0, t); edge.gain.linearRampToValueAtTime(1, t + 0.01); edge.gain.setValueAtTime(1, t + long - 0.02); edge.gain.linearRampToValueAtTime(0, t + long);   // no click at the cut
-      const tick = each && setInterval(() => each(from + ac.currentTime - t), 40);
+      const tick = each && setInterval(() => each(from + ac.currentTime - t, sound.duration), 40);
       await new Promise((done) => { src.onended = done; setTimeout(done, long * 1000 + 800); src.start(t, from, long); });
       clearInterval(tick); playing = null;
       return true;
@@ -240,7 +301,7 @@ export function addListening({ pages, page, go, first, last, button, quiet, audi
   async function ipadReads() {
     if (busy) return;
     busy = true; const mine = ++job, from = at, end = turnEnd(at), row = spans[n];
-    quietMic(); paint(); note('👂 My turn. Listen…');
+    hideCard(); quietMic(); paint(); note('👂 My turn. Listen…');
     const [times, sound] = await Promise.all([load('times.json'), load(`p${n}.mp3`)]);
     if (mine !== job) return;
     const t = times?.[n], light = (k) => row.forEach((s, i) => { s.classList.toggle('saying', i === k); if (i >= from && i < k) s.classList.add('read'); });
@@ -250,7 +311,7 @@ export function addListening({ pages, page, go, first, last, button, quiet, audi
     row.forEach((s) => s.classList.remove('saying'));
     for (let i = from; i < end; i++) read[i] = true;
     at = read.indexOf(false); if (at < 0) at = words.length;
-    goes = 0; busy = false; lastHeard = Date.now(); live = false;
+    goes = 0; busy = false; lastHeard = still = Date.now(); live = false;
     note(at < words.length && !theirs(at) ? '🎤 Your turn!' : '', 2500);
     carryOn();
   }
@@ -258,13 +319,14 @@ export function addListening({ pages, page, go, first, last, button, quiet, audi
   async function help(i, moveOn) {
     if (busy) return;
     busy = true; const mine = ++job, span = spans[n][i];
-    quietMic(); paint(); span.classList.add('saying');
+    quietMic(); paint(); span.classList.add('saying'); showCard(i); clearInterval(lighting); lightUp(-1);
     note(`This word is “${span.textContent.replace(/^[^a-z0-9]+|[^a-z0-9]+$/gi, '')}”`);
     await new Promise((r) => setTimeout(r, 250));
     if (mine === job) await say(i);
     span.classList.remove('saying');
     if (mine !== job) return;
-    busy = false; lastHeard = Date.now();
+    busy = false; lastHeard = still = Date.now(); live = false;
+    if (moveOn || i !== at) hideCard(); else showCard(i);
     if (moveOn) { read[i] = true; span.classList.add('helped'); goes = 0; at = read.indexOf(false); if (at < 0) at = words.length; }
     note('');
     carryOn();
@@ -305,7 +367,7 @@ export function addListening({ pages, page, go, first, last, button, quiet, audi
   function begin() {
     quiet(); host.hush?.();
     const i = page() < first || page() > last ? first : page();
-    on = true; quick = 0; lastHeard = Date.now(); said = [];
+    on = true; quick = 0; lastHeard = still = Date.now(); said = [];
     try { ac ||= new (window.AudioContext || window.webkitAudioContext)(); ac.resume().catch(() => {}); } catch {}   // must happen in her tap, or the iPad stays silent
     host.listening?.(true); load('words.json');
     turns = host.turns?.() || null; live = false; document.body.classList.toggle('turns', !!turns);
@@ -317,7 +379,7 @@ export function addListening({ pages, page, go, first, last, button, quiet, audi
   }
   function stop() {
     if (!on) return;
-    on = false; busy = false; job++; clearTimeout(turning); quietMic(); try { playing?.stop(); } catch {} playing = null; host.listening?.(false);
+    hideCard(); on = false; busy = false; job++; clearTimeout(turning); quietMic(); try { playing?.stop(); } catch {} playing = null; host.listening?.(false);
     spans[n]?.forEach((s, i) => { s.classList.remove('saying'); s.classList.toggle('read', !!read[i]); });
     button.textContent = label(); button.setAttribute('aria-pressed', 'false'); document.body.classList.remove('listening');
     note(''); paint();

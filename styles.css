@@ -1255,6 +1255,7 @@ button.w2-it { pointer-events: auto; cursor: pointer; }
 .verse-steps i.on { background: #22c55e; }
 .farm-sheet p.verse-say { font-size: 20px; color: #374151; margin: 8px 0; }
 .verse-text { font-size: 28px; line-height: 1.7; font-weight: 800; background: #fff; border-radius: 20px; padding: 16px; box-shadow: var(--shadow); }
+.verse-text.long { font-size: 23px; line-height: 1.6; padding: 12px 14px; }   /* whole verses, 30 Dec 2026 */
 .verse-text .vw { font: inherit; letter-spacing: 2px; color: #9ca3af; background: #f3f4f6; border: 0; border-radius: 8px; padding: 0 4px; }
 .verse-text .vw.peeked { color: #2563eb; letter-spacing: 0; background: #dbeafe; }
 .verse-ref { font-size: 18px; font-weight: 900; color: var(--muted); margin-top: 8px; }

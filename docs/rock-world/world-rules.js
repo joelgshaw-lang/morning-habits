@@ -24,13 +24,30 @@
   'use strict';
 
   var CONFIG = {
-    plot: 28, sand: 2, maxY: 8,                       // 27 Nov 2026 (Joel): a wider plot (was 14 with 10 x 10 of rock)
+    plot: 28, sand: 2, maxY: 300,                       // 27 Nov 2026 (Joel): a wider plot (was 14 with 10 x 10 of rock)
     /* 27 Nov 2026 (Joel): the rock grows with gold, silver and gems, and the sand creeps in with wood, hay and stubble.
        The rock is a square round the middle of the plot, half-width start + rings. Every `per` points is one ring.
        A good block laid +1 (picked up -1). Wood, hay or stubble landing takes points away; putting it right gives them back. */
     rock: { start: 9, min: 5, max: 12, per: 120, spare: 12 },   // start 18 x 18 of rock; at least 10 x 10, at most 24 x 24; at the biggest rock only 12 points are kept spare, so 2 wood always bring the sand in
     /* 28 Dec 2026 (Joel: "bigger island"): when the rock is full size, the next good block opens more land on the three sides away
        from the bridge. Nothing already built moves (new squares count below 0 and past the old edge), and land is never taken back. */
+    /* 30 Dec 2026 (Joel: "take off the height limit ... but if it's not structurally sound it could potentially fall. For instance if it's a
+       single block on a single block"): maxY above is only there so nothing can run away; no child gets near it. A thin tower wobbles
+       when it stands on its own: a second lone block on a lone block, or a stack only 2 or 3 blocks wide past `slim` high. The child is
+       told, and the wind may blow the wobbly part down overnight. Past `lone` lone blocks (or `slimTop`) it falls straight away. */
+    wobble: { lone: 4, slim: 8, slimTop: 12 },
+    /* 30 Dec 2026 (Joel: "the side island is still too small ... build bridges once they finish a certain threshold, build bridges to the next
+       island and things open up maybe that they haven't been able to see before"). The family middle was 8 x 8; now 16 x 16, and everything built
+       on it stays where it was. Later the same day: "it would be awesome if the whole other world opens up, but they have to build a
+       significant bridge to it. So it's a reasonable distance." So past the middle, 24 squares off in the mist, is a whole new world, 48 x 48.
+       The bridge takes 48 good blocks, laid from the near end, and lamps light along it as it grows. When it is finished the mist lifts, with
+       a chest and three new plans. Squares: x to x+w-1, z to z+d-1. `no`: the grove, lake, crystals and hill town, which are for looking at. */
+    isles: [
+      { id: 'mid', x: 32, z: 6, w: 16, d: 16, br: { x: 28, z: 13, w: 4, d: 2 } },
+      { id: 'world', x: 72, z: -10, w: 48, d: 48, br: { x: 48, z: 13, w: 24, d: 2 },
+        no: [{ id: 'grove', x: 77, z: -6, w: 9, d: 8 }, { id: 'lake', x: 78, z: 23, w: 11, d: 11 }, { id: 'gems', x: 98, z: -7, w: 8, d: 6 }, { id: 'town', x: 106, z: 9, w: 11, d: 13 }] }
+    ],
+    bridgePart: 12,   // every 12 blocks of the bridge: a cheer, and a pair of lamps
     land: [4, 8],                                     // squares of new land on each of the three sides, step by step
     burnPts: { wood: 12, hay: 8, stubble: 4, chaff: 4 },        // 1 Cor 3:12: bigger things are wood, unkind words hay, small grumbles stubble (js/quick.js)
     blocksPerAct: 4,                                  // each good act gives a small stack of this many blocks (as Build on the Rock v7)
@@ -76,7 +93,10 @@
       { id: 'barn', name: 'Sheepfold', icon: '🐑', cost: { S: 8 } },   // not 'Big barn' (Luke 12:18), round 2 heart
       { id: 'lighthouse', name: 'Lighthouse', icon: '🏮', cost: { S: 4, M: 4 } },
       { id: 'chapel', name: 'Chapel', icon: '⛪', cost: { S: 8, M: 4 } },
-      { id: 'castle', name: 'Castle', icon: '🏰', cost: { S: 14, M: 8 } }
+      { id: 'castle', name: 'Castle', icon: '🏰', cost: { S: 14, M: 8 } },
+      { id: 'greenhouse', name: 'Garden house', icon: '🌻', cost: { S: 6, M: 4 }, isle: 'world' },   // 30 Dec 2026: the new world brings three plans
+      { id: 'boat', name: 'Fishing boat', icon: '⛵', cost: { S: 8, M: 4 }, isle: 'world' },
+      { id: 'watchtower', name: 'Tall watchtower', icon: '🗼', cost: { S: 14, M: 10 }, isle: 'world' }
     ]
   };
   var SOLID = { G: 1, S: 1, M: 1, H: 1, P: 1, X: 1, W: 1, D: 1, d: 1, Q: 1, Y: 1, V: 1 };   // Q: a silver brace left where a propped-up piece burned (28 Nov 2026)
@@ -145,11 +165,114 @@
   /* is there ground here at all (plot, bridge, middle)? Fast: never looks at the blocks */
   function onPlot(s, x, z) { return onLand(s, x, z) ? 'plot' : offPlot(s, x, z); }
   function offPlot(s, x, z) {
-    var P = CONFIG.plot;
-    var m = P >> 1;
-    if (x >= P && x < P + 4 && (z === m - 1 || z === m)) return s.unlocked ? 'bridge' : null;
-    if (x >= P + 4 && x < P + 12 && z >= m - 4 && z < m + 4) return s.unlocked ? 'mid' : 'locked';
+    for (var i = 0; i < CONFIG.isles.length; i++) {
+      var q = CONFIG.isles[i], on = isleOpen(s, q.id);
+      if (within(q, x, z)) return on ? ((q.no || []).some(function (r) { return within(r, x, z); }) ? null : 'mid') : q.id === 'mid' ? 'locked' : null;
+      if (within(q.br, x, z)) return on || (q.id !== 'mid' && bridgeAt(q, x, z) < bridgeLaid(s, q.id)) ? 'bridge' : null;
+    }
     return null;
+  }
+
+  /* ---------- islands and bridges (30 Dec 2026) ---------- */
+  function within(a, x, z) { return x >= a.x && x < a.x + a.w && z >= a.z && z < a.z + a.d; }
+  function isleOf(id) { return CONFIG.isles.filter(function (q) { return q.id === id; })[0] || null; }
+  function isleOpen(s, id) { return id === 'mid' ? !!s.unlocked : !!(s.isl && s.isl[id] && s.isl[id].open); }
+  function bridgeLaid(s, id) { var o = s.isl && s.isl[id]; return o && Array.isArray(o.laid) ? o.laid.length : 0; }
+  /* the bridge's squares, from the end the child walks on from; and which one (x, z) is */
+  function bridgeCells(q) {
+    var b = q.br, out = [], x, z;
+    for (x = 0; x < b.w; x++) for (z = 0; z < b.d; z++) out.push([b.x + x, b.z + z]);
+    return out;
+  }
+  function bridgeAt(q, x, z) { return (x - q.br.x) * q.br.d + (z - q.br.z); }
+  /* null when the bridge can be built (or is built); else what comes first: 'locked' (the family middle) or 'home' (a window and furniture) */
+  function isleNeeds(s, id) {
+    if (isleOpen(s, id)) return null;
+    if (id === 'mid' || !s.unlocked) return 'locked';
+    return s.miles.window && s.miles.furn ? null : 'home';
+  }
+  /* the island whose bridge is being built now (null if none is ready), and the next one still in the mist */
+  function bridgeSite(s) { return CONFIG.isles.filter(function (q) { return q.id !== 'mid' && !isleOpen(s, q.id) && !isleNeeds(s, q.id); })[0] || null; }
+  function nextIsle(s) { return CONFIG.isles.filter(function (q) { return !isleOpen(s, q.id); })[0] || null; }
+  var BRIDGE_OK = { G: 1, S: 1, M: 1, X: 1 };
+  function layBridge(s, kind, opt) {
+    var q = bridgeSite(s); if (!q) return { ok: false, why: 'noBridge', events: [] };
+    if (!BRIDGE_OK[kind]) return { ok: false, why: 'bridgeKind', events: [] };
+    if (!(count(s, kind) > 0)) return { ok: false, why: 'none', events: [] };
+    var all = s.isl || (s.isl = {}), o = all[q.id] || (all[q.id] = {}); if (!Array.isArray(o.laid)) o.laid = [];
+    var f = takeTray(s, kind), cells = bridgeCells(q), at = cells[o.laid.length], blk = { t: kind }; if (kind === 'M') blk.f = f || 'l'; o.laid.push(blk);
+    var ev = bump(s, 1); s.today.laid = (s.today.laid || 0) + 1; var lk = s.today.laidK || (s.today.laidK = {}); lk[kind] = (lk[kind] || 0) + 1;
+    if (opt && opt.minute) { var mk = s.today.minK || (s.today.minK = {}); mk[kind] = (mk[kind] || 0) + 1; }
+    if (o.laid.length >= cells.length) { o.open = s.day; giveTray(s, 'C', 1); ev.push({ kind: 'isleOpen', id: q.id }); }
+    else if (o.laid.length % CONFIG.bridgePart === 0) ev.push({ kind: 'bridgePart', n: o.laid.length, total: cells.length });
+    return { ok: true, id: q.id, at: at, n: o.laid.length, total: cells.length, events: ev };
+  }
+  /* the smallest box round all the land there is (home land, open islands) */
+  function worldBox(s) {
+    var b = bounds(s);
+    CONFIG.isles.forEach(function (q) { if (!isleOpen(s, q.id)) return; b.x0 = Math.min(b.x0, q.x); b.x1 = Math.max(b.x1, q.x + q.w); b.z0 = Math.min(b.z0, q.z); b.z1 = Math.max(b.z1, q.z + q.d); });
+    return b;
+  }
+  function topY(s) { var t = 0; for (var k in s.b) { var y = +k.split(',')[1]; if (y >= t) t = y + 1; } return t; }
+
+  /* ---------- wobbly towers (30 Dec 2026) ----------
+     Each level is cut into groups of blocks that touch side by side. A group is counted from the ground up: how many lone blocks are
+     under it in a row, and how many levels only 2 or 3 wide. Resting on two groups (an arch, a roof on posts) makes it steady, and so are
+     the posts under it. Treasure stones stand firm. A stack holding a weak piece or a brace waits for the fire, never the wind.
+     The squares of the plan being built are left alone. Gives { key: 1 } for what would fall, and `now` for what can't stay up at all. */
+  function wobbly(s) {
+    var W = CONFIG.wobble, lv = [], id = {}, plan = {}, a = plansOf(s).active, out = {}, now = {};
+    if (a && planOf(a.id) && !a.fin) planCells(a.id).forEach(function (q) { plan[key(a.x0 + q[0], q[1], a.z0 + q[2])] = 1; });
+    Object.keys(s.b).forEach(function (k) { if (FURN[s.b[k].t]) return; var y = un(k)[1]; (lv[y] || (lv[y] = [])).push(k); });
+    var groups = lv.map(function (ks, y) {
+      var gs = [];
+      ks.forEach(function (k0) {
+        if (id[k0]) return; var g = { y: y, keys: [], ones: 0, slim: 0, held: false, on: [], firm: false }, st = [k0]; id[k0] = g; gs.push(g);
+        while (st.length) { var k = st.pop(), p = un(k), t = s.b[k].t; g.keys.push(k); if (t === 'X') g.firm = true; if (t === 'H' || t === 'Q' || plan[k]) g.held = true;
+          SIDES4.forEach(function (d) { var n = key(p[0] + d[0], y, p[2] + d[1]); if (s.b[n] && !FURN[s.b[n].t] && !id[n]) { id[n] = g; st.push(n); } }); }
+        var size = g.keys.length, sup = 0;
+        g.keys.forEach(function (k) { var p = un(k), b = y && id[key(p[0], y - 1, p[2])]; if (b) { sup++; if (g.on.indexOf(b) < 0) g.on.push(b); } });
+        var door = size === 1 && s.b[g.keys[0]].t === 'd', b = g.on[0];
+        if (g.firm) return;
+        if (y === 0) { g.ones = size === 1 ? 1 : 0; g.slim = size < 4 ? 1 : 0; return; }
+        if (g.on.length !== 1) { if (g.on.length) g.brace = 1; return; }
+        g.ones = b.ones + (size === 1 && !door ? 1 : 0); g.slim = size < 4 || sup < 4 && b.slim ? b.slim + 1 : b.slim;
+      });
+      return gs;
+    });
+    for (var y = groups.length - 1; y >= 0; y--) (groups[y] || []).forEach(function (g) { if (g.held || g.brace || g.firm) g.on.forEach(function (b) { b.held = true; }); });
+    groups.forEach(function (gs) { (gs || []).forEach(function (g) {
+      if (g.held || g.firm || (g.ones < 2 && g.slim <= W.slim)) return; var bad = g.ones > W.lone || g.slim > W.slimTop;
+      g.keys.forEach(function (k) { out[k] = 1; if (bad) now[k] = 1; });
+    }); });
+    if (Object.keys(now).length) {   // the whole of that tower's wobbly part goes, not just its top
+      var go = {}; Object.keys(now).forEach(function (k) { (function down(g) { g.keys.forEach(function (q) { if (out[q]) go[q] = 1; }); g.on.forEach(function (b) { if (b.keys.some(function (q) { return out[q] && !go[q]; })) down(b); }); })(id[k]); });
+      now = go;
+    }
+    return { all: out, now: now, group: function (k) { return id[k]; } };
+  }
+  /* wobbly blocks come down: every one goes to the fallen pile (nothing is lost), with anything standing on them */
+  function topple(s, set) {
+    var fell = [], keys = Object.keys(set);
+    keys.forEach(function (k) { var p = un(k), u = key(p[0], p[1] + 1, p[2]); if (s.b[u] && FURN[s.b[u].t]) set[u] = 1; });
+    pair(s, set);
+    Object.keys(set).forEach(function (k) { var b = s.b[k]; if (!b || b.t === 'H' || b.t === 'Q') return; if (b.t !== 'd') { s.fallen.push(b.t === 'M' || b.t === 'Y' ? { t: b.t, f: b.f } : { t: b.t }); if (GOODPTS[b.t]) giveBack(s); } delete s.b[k]; fell.push(k); });
+    return fell;
+  }
+  /* the child has been told these wobble (s.wob). Only what they were told about can fall, at the start of a new day. */
+  function warnWobble(s) { var w = Object.keys(wobbly(s).all); s.wob = w; return w; }
+  function wind(s) {
+    var told = s.wob; delete s.wob; if (!Array.isArray(told) || !told.length) return [];
+    var w = wobbly(s), set = {}, tops = {};
+    told.forEach(function (k) { if (!w.all[k]) return; var p = un(k), c = p[0] + ',' + p[2]; (tops[c] || (tops[c] = [])).push(k); });
+    /* "it could fall": about half do each night. The same night always gives the same answer, so opening the game again changes nothing. */
+    Object.keys(tops).forEach(function (c) { var g = w.group(tops[c][0]), p = un(g.keys.slice().sort()[0]); if (((p[0] * 7 + p[2] * 13 + s.day * 5) % 10 + 10) % 10 < 5) tops[c].forEach(function (k) { set[k] = 1; }); });
+    /* never leave a block in the air: whatever would lose its post comes down with the rest */
+    var before = stands(s, function () { return true; }), after = stands(s, function (k) { return !set[k]; });
+    if (Object.keys(set).length) Object.keys(s.b).forEach(function (k) { if (!set[k] && w.all[k] && before[k] != null && after[k] == null) set[k] = 1; });
+    var safe = stands(s, function (k) { return !set[k]; });
+    if (Object.keys(s.b).some(function (k) { return !set[k] && before[k] != null && safe[k] == null && !FURN[s.b[k].t]; })) return [];
+    return topple(s, set);
   }
 
   /* ---------- the tray ---------- */
@@ -195,7 +318,9 @@
     if (opt && opt.minute) { var mk = s.today.minK || (s.today.minK = {}); mk[kind] = (mk[kind] || 0) + 1; }   // laid in the morning minute
     if (kind === 'D') s.b[key(x, y + 1, z)] = { t: 'd', d: s.day };
     if (ground(s, x, z) === 'sand' && !s.toldSand) { s.toldSand = s.day; events.push({ kind: 'sandLesson' }); }
-    return { ok: true, key: k, events: events.concat(grow, checkMiles(s)) };
+    var fell = [], tip = null;
+    if (y > 0) { var wb = wobbly(s); if (wb.now[k]) { fell = topple(s, wb.now); events.push({ kind: 'toppled', n: fell.length }); } else if (wb.all[k]) { tip = 1; events.push({ kind: 'wobbly' }); } }
+    return { ok: true, key: k, fell: fell, wobbly: tip, events: events.concat(grow, checkMiles(s)) };
   }
   /* 15 Dec 2026 (Joel: "they can't pick up the blocks that are wood, hay and chaff, or the ones underneath them until they've
      replaced them"): a block holding up a weak block stays put. That is any weak block in the stack straight above it, or one
@@ -257,6 +382,10 @@
     else if (id === 'barn') { walls(8, 6, 3, 3); slab(0, 0, 7, 5, 3); slab(0, 1, 7, 4, 4); slab(0, 2, 7, 3, 5); }
     else if (id === 'lighthouse') { walls(5, 5, 6, 2); slab(0, 0, 4, 4, 6); slab(1, 1, 3, 3, 7); }
     else if (id === 'chapel') { walls(6, 9, 3, 2); slab(0, 0, 5, 8, 3); slab(1, 0, 4, 8, 4); slab(2, 0, 3, 8, 5); slab(2, 0, 3, 1, 6); slab(2, 0, 3, 1, 7); }
+    else if (id === 'greenhouse') { walls(7, 5, 3, 3); slab(0, 0, 6, 4, 3); slab(0, 1, 6, 3, 4); slab(1, 2, 5, 2, 5); }
+    else if (id === 'boat') { slab(0, 1, 4, 9, 0); slab(1, 0, 3, 0, 0); slab(1, 10, 3, 10, 0); for (var bz = 1; bz < 10; bz++) { c(0, 1, bz); c(4, 1, bz); } slab(1, 0, 3, 0, 1); slab(1, 10, 3, 10, 1); slab(1, 0, 3, 0, 2);
+      slab(2, 5, 2, 6, 1); slab(2, 5, 2, 6, 2); for (var by = 3; by < 7; by++) slab(1, 5, 3, 5, by); c(2, 7, 5); }
+    else if (id === 'watchtower') { walls(5, 5, 12, 2); slab(0, 0, 4, 4, 6); slab(0, 0, 4, 4, 12); for (var tx = 0; tx < 5; tx += 2) for (var tz = 0; tz < 5; tz += 2) if (tx !== 2 || tz !== 2) c(tx, 13, tz); }
     else if (id === 'castle') { walls(10, 10, 3, 4);
       [[0, 0], [8, 0], [0, 8], [8, 8]].forEach(function (t) { for (var y = 0; y < 5; y++) for (var x = 0; x < 2; x++) for (var z = 0; z < 2; z++) c(t[0] + x, y, t[1] + z); });
       for (var i = 2; i < 8; i += 2) { c(i, 3, 0); c(i, 3, 9); c(0, 3, i); c(9, 3, i); } }
@@ -264,7 +393,7 @@
   }
   function planOf(id) { return CONFIG.plans.filter(function (p) { return p.id === id; })[0] || null; }
   function plansOf(s) { return s.plans || (s.plans = { owned: [], done: [], active: null }); }
-  function canBuyPlan(s, id) { var p = planOf(id); if (!p) return false; return plansOf(s).owned.indexOf(id) < 0 && Object.keys(p.cost).every(function (k) { return count(s, k) >= p.cost[k]; }); }
+  function canBuyPlan(s, id) { var p = planOf(id); if (!p || (p.isle && !isleOpen(s, p.isle))) return false; return plansOf(s).owned.indexOf(id) < 0 && Object.keys(p.cost).every(function (k) { return count(s, k) >= p.cost[k]; }); }
   function buyPlan(s, id) {
     var p = planOf(id); if (!p) return { ok: false, why: 'noPlan' };
     if (plansOf(s).owned.indexOf(id) >= 0) return { ok: false, why: 'owned' };
@@ -299,11 +428,12 @@
     var was = plansOf(s).spots && s.plans.done.indexOf(id) < 0 && s.plans.spots[id];   // a plan put away comes back where it was (not a finished one)
     if (was && cells.every(function (q) { var g = onPlot(s, was.x0 + q[0], was.z0 + q[2]), o = q[3] && s.b[key(was.x0 + q[0], q[1], was.z0 + q[2])]; return g && g !== 'locked' && !(o && o.t !== q[3]); })) return { x0: was.x0, z0: was.z0, cost: 0 };
     var best = null, rh = rockHalf(s), bd = bounds(s);
+    CONFIG.isles.forEach(function (q) { if (isleOpen(s, q.id) && within(q, Math.floor(x), Math.floor(z))) bd = { x0: q.x, x1: q.x + q.w, z0: q.z, z1: q.z + q.d }; });   // standing on an island: the plan goes on that island
     for (var x0 = bd.x0; x0 <= bd.x1 - w; x0++) for (var z0 = bd.z0; z0 <= bd.z1 - d; z0++) {
       var sand = 0, blocked = 0;
       var doorTaken = cells.some(function (q) { return q[3] && s.b[key(x0 + q[0], q[1], z0 + q[2])]; });   // never put the door where something already is
       if (doorTaken) continue;
-      cells.forEach(function (q) { if (q[1] > 0) return; var gx = x0 + q[0], gz = z0 + q[2]; if (ground(s, gx, gz, rh) !== 'rock') sand++; if (s.b[key(gx, 0, gz)]) blocked++; });
+      cells.forEach(function (q) { if (q[1] > 0) return; var gx = x0 + q[0], gz = z0 + q[2]; var gr = ground(s, gx, gz, rh); if (gr !== 'rock' && gr !== 'mid') sand++; if (s.b[key(gx, 0, gz)]) blocked++; });
       var inFoot = avoid && avoid[0] >= x0 - 1 && avoid[0] <= x0 + w && avoid[1] >= z0 - 1 && avoid[1] <= z0 + d;   // not on top of the builder
       var cost = blocked * 5 + sand * 3 + (inFoot ? 50 : 0) + (Math.abs(x0 + w / 2 - x) + Math.abs(z0 + d / 2 - z)) * 0.3;
       if (!best || cost < best.cost) best = { x0: x0, z0: z0, cost: cost };
@@ -418,7 +548,7 @@
      last weak block or the ground beside the house, so they made one pile. Now it picks a wall (two blocks high or more) with no weak block on
      it, as far from the other weak blocks as it can (4 squares away counts as far). No walls yet: any other block that was laid. Nothing
      laid: the bare rock. Never on another weak block, a door, a window or furniture, and never in the family middle. */
-  function openSky(s, x, z) { for (var y = 0; y < CONFIG.maxY; y++) if (s.b[key(x, y, z)]) return false; return true; }
+  function openSky(s, x, z, top) { for (var y = 0; y < top; y++) if (s.b[key(x, y, z)]) return false; return true; }
   var HOLDS = { G: 1, S: 1, M: 1, P: 1, Y: 1 };
   function hayColumns(s) {   // the top of every column that could take a weak block, and where the weak blocks already are
     var P = CONFIG.plot, cols = {}, weak = [];
@@ -436,7 +566,7 @@
   }
   function haySpot(s, rng) {
     var h = hayColumns(s), walls = h.list.filter(function (c) { return isWall(s, c.x, c.z); }), list = farthest(walls.length ? walls : h.list, h.weak);
-    if (!list.length) { var bd = bounds(s), rh = rockHalf(s); for (var x = bd.x0; x < bd.x1; x++) for (var z = bd.z0; z < bd.z1; z++) if (ground(s, x, z, rh) === 'rock' && openSky(s, x, z)) list.push({ x: x, y: -1, z: z }); }
+    if (!list.length) { var bd = bounds(s), rh = rockHalf(s), top = topY(s); for (var x = bd.x0; x < bd.x1; x++) for (var z = bd.z0; z < bd.z1; z++) if (ground(s, x, z, rh) === 'rock' && openSky(s, x, z, top)) list.push({ x: x, y: -1, z: z }); }
     if (!list.length) return null;
     var c = list[Math.floor(rng() * list.length) % list.length]; return key(c.x, c.y + 1, c.z);
   }
@@ -769,7 +899,7 @@
     var old = function (k) { return (s.b[k].sm || 0) >= 2 || weakState(s, k) === 'danger' || (s.b[k].pf != null && s.b[k].res === 'again'); };   // heart round 6: a platform where the child did less holds until it is filled in   // heart round 5: a platform holds until its day has shown the change   // a platform not filled in gives way at the fire (27 Nov 2026, Joel)   // smoked twice, or in danger: it burns now, first and past the limit
     var hay = Object.keys(s.b).filter(function (k) { return s.b[k].t === 'H' && !(s.b[k].pf != null && s.b[k].res !== 'again'); }).sort(function (a, b) { return (old(b) ? 1 : 0) - (old(a) ? 1 : 0) || un(a)[1] - un(b)[1] || (a < b ? -1 : 1); });
     var count = function (f) { return Object.keys(f).filter(function (k) { return s.b[k] && s.b[k].t !== 'H' && s.b[k].t !== 'd'; }).length; };
-    var homeAfter = function (set, f) { var keep = {}; Object.keys(s.b).forEach(function (k) { if (!(set[k] || f[k])) keep[k] = s.b[k]; }); return homeNow({ b: keep, unlocked: s.unlocked, land: s.land, rockPts: s.rockPts }); };
+    var homeAfter = function (set, f) { var keep = {}; Object.keys(s.b).forEach(function (k) { if (!(set[k] || f[k])) keep[k] = s.b[k]; }); return homeNow({ b: keep, unlocked: s.unlocked, land: s.land, rockPts: s.rockPts, isl: s.isl }); };
     var accepted = {};
     hay.forEach(function (h) {
       var trial = {}; Object.keys(accepted).forEach(function (k) { trial[k] = 1; }); trial[h] = 1;
@@ -826,6 +956,7 @@
   function endDay(s) { if (isFireNight(s) && !s.today.fired) s.fireOwed = true; platformCheck(s); return spreadMould(s); }   // a missed fire is owed once, never piled up
   function startDay(s, weekday) {
     s.day++; s.weekday = weekday == null ? (s.weekday + 1) % 7 : weekday; s.today = newToday();
+    var blew = wind(s); if (blew.length) s.blew = { day: s.day, n: blew.length };   // the page tells the child, once
     if (s.log) Object.keys(s.log).forEach(function (d) { if (+d < s.day - 3) delete s.log[d]; });
   }
   /* heart round 2: doing better is noticed from the day's own record, even when no weak piece is left on the walls */
@@ -837,28 +968,29 @@
   /* ---------- is it a house? ---------- */
   function isWall(s, x, z) { var a = s.b[key(x, 0, z)], b = s.b[key(x, 1, z)]; return !!(a && b && SOLID[a.t] && SOLID[b.t]); }   // 27 Nov 2026 (heart round 1): a weak piece in a wall still closes it (it burns in the fire, and then the home has a gap); mould spreading into a wall no longer breaks a finished home
   function house(s) {
-    var e = landOf(s), X0 = -1 - e, X1 = CONFIG.plot + 13, Z0 = -1 - e, Z1 = CONFIG.plot + 1 + e, W = X1 - X0 + 1, maxY = CONFIG.maxY;
+    /* 30 Dec 2026: the walls are read off the blocks once (the islands made the world five times bigger), and only as high as anything stands */
+    var wb = worldBox(s), X0 = wb.x0 - 1, X1 = wb.x1, Z0 = wb.z0 - 1, Z1 = wb.z1, W = X1 - X0 + 1, maxY = topY(s);
     var id = function (x, z) { return (z - Z0) * W + (x - X0); };
-    var out = {}, q = [[X0, Z0]]; out[id(X0, Z0)] = 1;
+    var out = {}, q = [[X0, Z0]], wall = {}; out[id(X0, Z0)] = 1;
     var wallCells = 0, x, z;
-    for (x = -e; x < X1; x++) for (z = -e; z < Z1; z++) if (isWall(s, x, z)) wallCells++;
+    for (var wk in s.b) { var wp = un(wk); if (wp[1] === 0 && wp[0] >= wb.x0 && wp[0] < wb.x1 && wp[2] >= wb.z0 && wp[2] < wb.z1 && isWall(s, wp[0], wp[2])) { wall[id(wp[0], wp[2])] = 1; wallCells++; } }
     while (q.length) {
       var c = q.pop();
       SIDES4.forEach(function (d) {
         var nx = c[0] + d[0], nz = c[1] + d[1]; if (nx < X0 || nx > X1 || nz < Z0 || nz > Z1) return;
-        var i = id(nx, nz); if (out[i] || isWall(s, nx, nz)) return; out[i] = 1; q.push([nx, nz]);
+        var i = id(nx, nz); if (out[i] || wall[i]) return; out[i] = 1; q.push([nx, nz]);
       });
     }
     var seen = {}, best = null;
-    for (x = -e; x < X1; x++) for (z = -e; z < Z1; z++) {
-      var g = onPlot(s, x, z);
-      if (!g || g === 'locked' || isWall(s, x, z) || out[id(x, z)] || seen[id(x, z)]) continue;
+    for (x = X0 + 1; x < X1; x++) for (z = Z0 + 1; z < Z1; z++) {
+      if (out[id(x, z)] || wall[id(x, z)] || seen[id(x, z)]) continue; var g = onPlot(s, x, z);
+      if (!g || g === 'locked') continue;
       var cells = [], st = [[x, z]]; seen[id(x, z)] = 1;
       while (st.length) {
         var cc = st.pop(); cells.push(cc);
         SIDES4.forEach(function (d) {
           var nx = cc[0] + d[0], nz = cc[1] + d[1], i = id(nx, nz);
-          if (seen[i] || out[i] || isWall(s, nx, nz) || !onPlot(s, nx, nz)) return; seen[i] = 1; st.push([nx, nz]);
+          if (seen[i] || out[i] || wall[i] || !onPlot(s, nx, nz)) return; seen[i] = 1; st.push([nx, nz]);
         });
       }
       var r = { cells: cells, door: false, window: false, furn: 0, roofed: 0 };
@@ -923,7 +1055,8 @@
   }
 
   return { CONFIG: CONFIG, SOLID: SOLID, CUBE: CUBE, FURN: FURN, TRAY_KINDS: TRAY_KINDS, key: key, un: un, ageBand: ageBand,
-    fresh: fresh, ground: ground, landOf: landOf, bounds: bounds, rockMax: rockMax, onPlot: onPlot, rockHalf: rockHalf, MATERIALS: MATERIALS, count: count, trayTotal: trayTotal, canPlace: canPlace, place: place, pickUp: pickUp, underWeak: underWeak,
+    fresh: fresh, isleOf: isleOf, isleOpen: isleOpen, isleNeeds: isleNeeds, nextIsle: nextIsle, bridgeSite: bridgeSite, bridgeCells: bridgeCells, bridgeLaid: bridgeLaid, layBridge: layBridge, worldBox: worldBox, topY: topY, wobbly: wobbly, warnWobble: warnWobble, wind: wind,
+    ground: ground, landOf: landOf, bounds: bounds, rockMax: rockMax, onPlot: onPlot, rockHalf: rockHalf, MATERIALS: MATERIALS, count: count, trayTotal: trayTotal, canPlace: canPlace, place: place, pickUp: pickUp, underWeak: underWeak,
     canMake: canMake, make: make, swapIn: swapIn, planCells: planCells, planOf: planOf, canBuyPlan: canBuyPlan, buyPlan: buyPlan, usePlan: usePlan, clearPlan: clearPlan, planStatus: planStatus, setPull: setPull, planSpot: planSpot, addItem: addItem, todayLeft: todayLeft, todayLeftKind: todayLeftKind, buildLeft: buildLeft, spendBuild: spendBuild, startVisit: startVisit, respreadHay: respreadHay, canLift: canLift, landHay: landHay, forgive: forgive, sorry: sorry, sorryArea: sorryArea, heartList: heartList, spreadMould: spreadMould, mouldSoon: mouldSoon, rightOwed: rightOwed, setFocus: setFocus, nailDay: nailDay, focusOf: focusOf, cutsOpen: cutsOpen, planMake: planMake, canPlan: canPlan, held: held, platformState: platformState, fillPlatform: fillPlatform, fillArea: fillArea, rightArea: rightArea, propArea: propArea, forgiveArea: forgiveArea, weakState: weakState, crackLevel: crackLevel, canProp: canProp, prop: prop, fillBrace: fillBrace, areaCount: areaCount, putBack: putBack, putBackLeft: putBackLeft,
     stands: stands, fallSets: fallSets, isFireNight: isFireNight, nightsToFire: nightsToFire, stormDue: stormDue, fireReady: fireReady,
     fire: fire, storm: storm, night: night, endDay: endDay, startDay: startDay, nextDay: nextDay,

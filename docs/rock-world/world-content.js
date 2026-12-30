@@ -65,6 +65,7 @@
       noGround: { 6: 'You can only build on your plot.', 8: 'You can only build on your own plot.', 12: 'That is off your plot.' },
       taken: '',
       tooHigh: 'That is as high as you can build.',
+      noBridge: '', bridgeKind: '',
       none: 'No {piece} left today. Your pieces come from real life. More tomorrow.',
       needsBelow: 'A {piece} needs to stand on the ground or on a block.',
       nothingOnTop: 'Nothing can sit on top of that.',
@@ -81,6 +82,29 @@
       noTool: 'Choose a piece at the bottom first.'
     },
     auto: { none: '👷 Nothing I can put in the plan just now. Get more gold, silver or gems, or build the blocks underneath first.' },   // 9 Dec 2026: Put one for me
+    /* 30 Dec 2026: the long bridge and the new world (Joel: "the whole other world opens up, but they have to build a significant bridge to it"). Every line is spoken. */
+    isle: {
+      name: { mid: '🏠 Family middle', world: '🌍 The new world' },
+      hidden: 'Something far away in the mist', build: 'Build the long bridge', go: 'Go there', goBridge: 'Take me to it',
+      tagLocked: 'Opens when your home is done', tagHome: 'Next: a window and 2 things inside', tagBridge: 'Long bridge: {n} of {total}',
+      goal: { 6: 'Build the long bridge! Tap the blue squares. {n} to go.', 8: 'Build the long bridge to a new world: tap the blue squares. {n} to go.', 12: 'The long bridge to a new world: {n} blocks to go. Tap the blue squares.' },
+      ready: { 6: 'A whole new world is far away in the mist! Build a long bridge to it. Tap the blue squares. {n} to go.', 8: 'There is a whole new world, far away in the mist! Build a long bridge to it: pick a block, then tap the blue squares. {n} to go.', 12: 'There is a whole new world out in the mist. Pick a block and tap the blue squares to bridge to it. {n} to go.' },
+      needHome: 'Something big is hiding, far away in the mist! Put a window and two things in your home, like a table and a bed. Then you can start a long bridge to it.',
+      kind: 'Bridges are built with gold, silver, gems or treasure stones. Pick one, then tap the blue squares.',
+      none: 'You have used all your good blocks. Do your jobs to get more, then build the bridge a bit longer!', look: 'That part is just for looking at. Tap the open grass beside it to build.',
+      left: 'Good and strong! {n} more to finish the bridge.', left1: 'One more block, and the bridge is finished!',
+      quarter: 'A quarter of the way! The first lamps are lit.', half: 'Halfway there! More lamps are lit. Keep going!', most: 'Nearly there! The mist is getting closer.',
+      open: { 6: 'The long bridge is finished! Look, the mist is lifting. A whole new world!', 8: 'The long bridge is finished, and the mist is lifting! It is a whole new world, with a lake, a blossom wood, giant crystals and a city on a hill.', 12: 'The long bridge is finished and the mist lifts: a whole new world, with a lake, a blossom wood, giant crystals and a city set on a hill (Matthew 5:14).' },
+      gift: 'There is a treasure chest for you, and three new plans: a garden house, a fishing boat and a tall watchtower!'
+    },
+    /* 30 Dec 2026: no height limit, but a thin tower can fall (Joel: "a single block on a single block ... could fall off") */
+    wobble: {
+      tip: { 6: 'That is wobbly! One block on one block could fall. Put more blocks beside it.', 8: 'That is wobbly! One block on top of one block could fall in the wind. Build it wider and it will stand strong.', 12: 'That tower is wobbly. A single stack could come down in the wind: make it wider, or join it to a wall.' },
+      toppled: { 6: 'Oh no, it fell! It was too thin. Tap Put back to get your blocks, then build it wider.', 8: 'Down it came! It was too tall and thin. Your blocks are safe: tap Put back, then build it wider.', 12: 'Too tall and too thin: down it came. Your blocks are safe under Put back. Build it wider next time.' },
+      wind: 'The wind blew in the night, and {n} wobbly blocks came down. They are safe: tap Put back, then build wider.',
+      wind1: 'The wind blew in the night, and 1 wobbly block came down. It is safe: tap Put back, then build wider.',
+      still: 'Look, a tower is wobbling. Put more blocks beside it before the wind comes.'
+    },
     outOfPieces: { 6: "That's all your pieces for today. You can still walk and look around.", 8: "That's today's pieces. You can still walk about, go inside and look around.", 12: "That's today's pieces. Walk about, go inside, have a look." },
     closer: 'Closer now. Tap again to build.',
     scene: { sky: '☁️ Your rock floats in the sky.', sea: '🌊 Your rock stands in the sea. Wise builders build on the rock!' },
@@ -110,7 +134,7 @@
     tooFar: 'Your builder can\'t get close enough to build there.',
     tomorrowPlan: { 6: 'Tomorrow: more pieces for your {name}! {n} to go.', 8: '{name}: {n} to go. Tomorrow\'s pieces bring it closer!', 12: '{name}: {n} to go. More pieces tomorrow.' },
     tomorrowHome: 'Tomorrow: new pieces to finish your home.',
-    noWay: 'Your builder can\'t find a way there. Is something in the way? Tap ✋ Pick up, then a table or bed, to make room.',
+    noWay: 'Your builder can\'t find a way there. If a table or bed is in the way, tap ✋ Pick up, then tap it.',
     noRoom: 'There is no room inside yet. Build a room first.',
 
     sandLesson: {
@@ -251,7 +275,7 @@
       tantrum: { 6: ['When I feel hot and cross, I will be a turtle: stop and take 3 slow breaths.', 'When I want to shout, I will use my quiet voice and say "I feel cross."', 'When I\'m too cross, I will go to my calm spot and pray, "Jesus, help me."'], 8: ['When I feel anger rising, I will stop and take 3 slow breaths before I speak.', 'When I want to yell, I will say calmly, "I\'m feeling angry because…"', 'When I\'m too angry to talk, I will say "I need a minute", step away and pray.'], v: ['James 1:19', 'Proverbs 15:1', 'Philippians 4:6'] },
       listen: { 6: ['When Mum or Dad says my name, I will stop and look at them.', 'When I\'m told something, I will say it back.', 'When I\'m playing and get called, I will press pause first.'], 8: ['When a parent talks to me, I will pause what I\'m doing and look up.', 'When I\'m given a job, I will repeat it back so I know I heard.', 'When I\'m on a screen or busy, I will pause it the first time I\'m called.'], v: ['James 1:19', 'Proverbs 19:20', 'Proverbs 1:8'] },
       unkind: { 6: ['When I want to say something mean, I will close my lips and think "Is it kind?"', 'When I\'m upset with someone, I will say "I don\'t like that" instead of a mean word.', 'When a mean word slips out, I will say sorry and something kind straight away.'], 8: ['When I\'m about to say something unkind, I will ask: is it true, helpful, kind?', 'When someone annoys me, I will say what I need without putting them down.', 'When an unkind word slips out, I will fix it fast: sorry, then one kind thing.'], v: ['Psalm 141:3', 'Colossians 4:6', 'Ephesians 4:29'] },
-      rude: { 6: ['When I want something, I will say "please" and "thank you".', 'When I feel grumpy with a grown-up, I will use my kind face and kind voice.', 'When someone is talking, I will wait for my turn to talk.'], 8: ['When I ask for something, I will use please, thank you and a calm voice.', 'When I\'m annoyed with a parent, I will keep my voice respectful (no eye-rolls).', 'When I want to interrupt, I will wait or say "Excuse me."'], v: ['Colossians 4:6', 'Ephesians 6:2', 'Romans 12:10'] },
+      rude: { 6: ['When I want something, I will say "please" and "thank you".', 'When I feel grumpy with a grown-up, I will use my kind face and kind voice.', 'When someone is talking, I will wait for my turn to talk.'], 8: ['When I ask for something, I will use please, thank you and a calm voice.', 'When I\'m annoyed with a parent, I will keep my voice respectful (no eye-rolls).', 'When I want to interrupt, I will wait or say "Excuse me."'], v: ['Colossians 4:6', 'Ephesians 6:2-3', 'Romans 12:10'] },
       fight: { 6: ['When I want a toy someone has, I will ask, "Can I have a turn when you\'re done?"', 'When my hands want to hit or grab, I will put them in my pockets and walk away.', 'When we start fighting, I will go and get Mum or Dad.'], 8: ['When I want what someone else has, I will ask and agree on a turn.', 'When I feel like pushing or hitting, I will put my hands down and step back.', 'When an argument heats up, I will suggest a fair fix (turns, timer, share) or get a parent.'], v: ['Matthew 7:12', 'Romans 12:18', 'Matthew 5:9'] },
       disobeyed: { 6: ['When Mum or Dad asks me to do something, I will do it the first time.', 'When I don\'t want to, I will say "Okay" and ask nicely, "Can I finish this first?"', 'When I\'m told "no", I will say "Okay" in a calm voice.'], 8: ['When a parent asks me to do something, I will start straight away.', 'When I disagree, I will obey first, then ask respectfully to talk about it.', 'When I\'m told "no", I will accept it calmly and not sneak around it.'], v: ['Psalm 119:60', 'Luke 2:51', 'Colossians 3:20'] },
       grumpy: { 6: ['When I want to grumble, I will say one thing I\'m thankful for.', 'When I have a job I don\'t like, I will sing or hum while I do it.', 'When something feels unfair, I will ask nicely instead of whining.'], 8: ['When I notice I\'m complaining, I will switch it to one thing I\'m thankful for.', 'When I get a job I don\'t like, I will do it cheerfully and quickly.', 'When something feels unfair, I will ask calmly once instead of moaning.'], v: ['1 Thessalonians 5:18', 'Colossians 3:23', 'Philippians 2:14'] },

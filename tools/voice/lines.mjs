@@ -11,6 +11,7 @@ globalThis.location = { hostname: 'localhost' };
 for (const f of fs.readdirSync('js')) {
   let s = fs.readFileSync(`js/${f}`, 'utf8');
   if (open[f]) s += `\nexport { ${open[f]} };`;
+  s = s.replaceAll('../docs/rock-world/bible.js', pathToFileURL(path.join(root, 'docs/rock-world/bible.js')).href);
   fs.writeFileSync(path.join(tmp, f), s);
 }
 const load = (f) => import(pathToFileURL(path.join(tmp, f)));
@@ -99,7 +100,7 @@ for (const f of FRUITS) {
 line(STEP, PICTURE, 'Open your eyes. You can do it today!', 'A precious stone for your building.', 'Ask a grown-up to hear you say it all.', 'Nearly there! Keep practising.', 'Which fruit will you grow tomorrow?', 'Which fruit will you grow next week?',
   'Your wins this week.', 'This week is a fresh start!', "You're growing!", 'No hard moments to talk about. Wonderful!', "Let's pray.", 'Dear Jesus, thank you for this week. Amen.', 'Have a great week.', "Yes! That's right.", 'A gem for your building!',
   range(1, 40).map((n) => `${n} good moments this week.`), K((k) => [`Well done, ${k}!`, `Go for it, ${k}!`, `Amen! Well done, ${k}!`, `Wow, ${k}!`]));
-line(VERSES.map((v) => [`${v.text} ${v.ref}.`, K((k) => `${k} learned ${v.ref}! 10 coins!`)]));
+line(VERSES.map((v) => [`${v.text} ${v.ref}.`, v.mean, K((k) => `${k} learned ${v.ref}! 10 coins!`)]));
 line([...GOOD, ...HARD].map((m) => [`${m.label}!`, `One hard thing: ${m.label}.`]), Object.values(NEXT).map((t) => `Next time I can: ${t}`), 'Next time I can: ask Jesus for help.');
 line(['wood', 'hay', 'stubble', 'chaff', 'hay and stubble'].map((m) => `Oh no. That one is ${m}. Let's make it right.`), "That one won't last in the fire.", 'Hmm. That was a hard moment.', 'Hey, that is stinky and sad.');
 for (const st of STORIES) {
@@ -133,7 +134,7 @@ line('Tap one.', 'Which animal will go to a happy new farm?', 'Which one do you 
   'Your sheep is fluffy and ready! You need sheep shears from the shop.', 'Snip snip! You sheared the wool!', 'Tap again to choose which one.', 'Tap again to buy.', 'Tap again to buy it.', 'Every job you do gives you a star!', 'Fence fixed!', 'Your farm has lots more room now. Tap Build to spread things out.',
   'Crack! A fluffy baby turkey! Feed it and it grows into a turkey.', 'You built the big beautiful farmhouse! Your dream farm is complete!', 'Your fence is wobbly. Fix your fence!', 'Your fence is broken! Fix it before the fox comes.', 'Giddy up!', 'Neigh! Your pony loves you!', 'Off we go, around the farm!', 'Back to your farm!',
   'Fix it first.', 'Pick your crops first.', ['lamb', 'piglet', 'calf'].map((b) => `Welcome, little ${b}!`));
-piece('Sold for', 'and you get', 'It cost', 'It costs', 'You only get', 'back', 'You need', 'costs', 'You sold your', 'more');
+piece('Sold for', 'and you get', 'It cost', 'It costs', 'back', 'You need', 'costs', 'You sold your', 'more');
 line(range(0, 10).map((n) => K((k) => `${n} coin${s1(n)} for ${k}!`)));   // Grown-ups: a checked job, or coins given by hand
 line('And 3 job stars!', K((k) => [`1 job star for ${k}!`, `3 job stars for ${k}!`, `5 job stars for ${k}!`]));
 for (const n of range(1, 100)) piece(`${n} job star${s1(n)}`, `${n} more job star${s1(n)}`);
@@ -148,8 +149,8 @@ for (const it of [...SHOP, { name: 'Garden bed', price: 40, building: true }, { 
   line(`${it.name}.`, it.does, `It costs ${cost}.`, it.stars && `It costs ${cost} and ${it.stars} job stars.`, it.land && `You bought the ${n}!`);
   if (it.home) line(`Invite ${KINDS[it.home].full} back to the ${n}.`, `${KINDS[it.home].who} ${KINDS[it.home].plural ? 'live' : 'lives'} here.`);
   if (it.building) {
-    const back = Math.max(1, Math.round(it.price * 0.2));
-    line(it.tool ? `You got the ${n}!` : `You built the ${n}!`, `Are you sure you want to sell your ${n}?`, `Your ${n} is staying!`, `It cost ${cost}.`, `You only get ${back} back.`, `You sold your ${n} for ${back} coins.`, `Sell the ${n} first.`);
+    const back = Math.max(1, Math.round(it.price * 0.5));
+    line(it.tool ? `You got the ${n}!` : `You built the ${n}!`, `Are you sure you want to sell your ${n}?`, `Your ${n} is staying!`, `It cost ${cost}.`, `You get half, ${back} coins, back.`, `You sold your ${n} for ${back} coins.`, `Sell the ${n} first.`);
   }
 }
 line(animals.filter((k) => k.group === 'sea').map((k) => `${k.who} lives here.`));
@@ -205,7 +206,7 @@ piece('My stickers', 'stood through the fire', 'nothing to burn', 'plans finishe
 line(T.stickers.none, 'The fire came.', 'That is the most for today (the daily limit).', 'They are in your tray, ready to build with.', K((k) => `Welcome to Rock World, ${k}!`));
 piece('All', 'blocks from your old building came with you');
 line(['Love (red)', 'Joy (orange)', 'Peace (blue)', 'Patience (teal)', 'Kindness (green)', 'Goodness (lime)', 'Faithfulness (purple)', 'Gentleness (pink)', 'Self-control (plum)'].map((g) => `${g} gem`));
-line(src('docs/rock-world/world.html').match(/<div id="meanBox"[\s\S]*?<\/div>/)[0].replace(/<!--[\s\S]*?-->/g, '').replace(/<[^>]+>/g, ''));
+line(src('docs/rock-world/world.html').match(/<div id="meanBox"[\s\S]*?<\/div>/)[0].replace(/<!--[\s\S]*?-->/g, '').replace(/<p class="ref" id="meanVerse(\d)"><\/p>/g, (_, n) => globalThis.BIBLE.quote(['John 15:5', '1 Corinthians 3:12-13'][n - 1]) + '.').replace(/<[^>]+>/g, ''));
 // the heading and the words of the yes / no box are read together
 for (const [t, x] of [[T.fire.title, T.fire.text], [T.focus.nailTitle, T.focus.nailAsk], [T.heart.rightTitle, T.heart.rightAsk]]) { void x; line(`${t.replace(/^\W+/, '')}. `); }
 for (const [m, icon] of whats.map((m) => [m, ''])) line(fill(T.hay.title, { what: m, icon }).trim() + '.');

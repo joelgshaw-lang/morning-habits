@@ -370,6 +370,7 @@ export function createPortal(ctx) {
         <button class="farm-btn small" data-rock-meaning="1">${state.settings.rockMeaning === false ? 'Turn on' : 'Turn off'}</button></div>
       <div class="job-row-edit"><span class="ji">🔄</span><b>App version ${esc(ctx.version() || '?')}<small> Gets the newest version from the internet. Jobs, coins and farms are kept.</small></b>
         <button class="farm-btn small" data-update-now="1">Update now</button></div>
+      <div class="job-row-edit"><span class="ji">📖</span><b>Bible verses<small> ${esc(globalThis.BIBLE.CREDIT)}</small></b></div>
       <div class="job-row-edit"><span class="ji">🔨</span><b>Farm set-up<small> Each child gets one free set-up of their farm (move anything, as often as they like). Give everyone another one here.</small></b>
         <button class="farm-btn small" data-farm-setup="1">Give again</button></div>
       <div class="job-row-edit"><span class="ji">🏰</span><b>Build on the Rock (pretend try-out)<small> The pretend-day test page. Each child's real building opens from their page. Needs internet.</small></b>

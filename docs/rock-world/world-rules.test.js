@@ -39,8 +39,8 @@ test('placing uses a piece from the tray, and only where there is room', functio
   give(s, 'G', 2); var r = R.place(s, 'G', 5, 0, 5); assert(r.ok); assert.equal(s.tray.G, 1); assert.equal(s.b['5,0,5'].t, 'G');
   assert.equal(R.place(s, 'G', 5, 0, 5).why, 'taken');
   assert.equal(R.place(s, 'G', C.plot + 6, 0, C.plot >> 1).why, 'locked');
-  assert.equal(R.place(s, 'G', C.plot + 20, 0, 5).why, 'noGround');
-  assert.equal(R.place(s, 'G', 5, 8, 5).why, 'tooHigh');
+  assert.equal(R.place(s, 'G', C.plot + 20, 0, 2).why, 'noGround');
+  assert.equal(R.place(s, 'G', 5, C.maxY, 5).why, 'tooHigh');
 });
 test('a block must touch another block: nothing hangs in the air', function () {
   var s = kid(); give(s, 'S', 3);
@@ -797,5 +797,61 @@ test('28 Dec 2026: odd or missing land in a save is safe', withLand(function () 
   [undefined, null, 'x', -3, NaN].forEach(function (v) { var s = kid(8); s.land = v; assert.equal(R.landOf(s), 0); assert.equal(R.ground(s, 14, 14), 'rock'); });
   var s = kid(8); s.land = 99; assert.equal(R.landOf(s), 8);
 }));
+
+/* ---------- 30 Dec 2026: islands, bridges, no height limit, wobbly towers ---------- */
+function openWorld(s) { s.unlocked = true; s.miles.home = 1; s.miles.window = 1; s.miles.furn = 1; s.tray.S = 99; for (var i = 0; i < 48; i++) assert(R.layBridge(s, 'S').ok); s.tray.S = 0; return s; }
+test('30 Dec 2026: the bigger middle keeps every old square; the new world is far away and big', function () {
+  var s = kid(); s.unlocked = true; for (var x = 32; x < 40; x++) for (var z = 10; z < 18; z++) assert.equal(R.ground(s, x, z), 'mid');
+  openWorld(s); var n = 0, no = R.isleOf('world').no.reduce(function (t, r) { return t + r.w * r.d; }, 0); for (x = 70; x < 125; x++) for (z = -24; z < 60; z++) if (R.ground(s, x, z) === 'mid') n++;
+  assert.equal(n, 48 * 48 - no); var cs = R.bridgeCells(R.isleOf('world')); assert.equal(cs.length, 48); assert.equal(cs[47][0] - cs[0][0], 23); cs.forEach(function (c) { assert.equal(R.ground(s, c[0], c[1]), 'bridge'); });
+  assert.equal(R.ground(s, 80, 25), null, 'no building in the lake'); assert.equal(R.canPlace(s, 'S', 80, 0, 25).ok, false);
+});
+test('30 Dec 2026: the bridge: ready when the home is finished, 48 good blocks from the near end, a cheer every 12, then the world opens', function () {
+  var s = kid(); s.tray.S = 60; assert.equal(R.bridgeSite(s), null); assert.equal(R.layBridge(s, 'S').why, 'noBridge'); assert.equal(R.isleNeeds(s, 'world'), 'locked');
+  s.unlocked = true; assert.equal(R.isleNeeds(s, 'world'), 'home'); s.miles.window = 1; s.miles.furn = 1; assert.equal(R.bridgeSite(s).id, 'world');
+  assert.equal(R.layBridge(s, 'T').why, 'bridgeKind'); assert.equal(R.layBridge(s, 'G').why, 'none'); assert.equal(s.tray.S, 60, 'nothing taken when it does not work');
+  var parts = 0, r; for (var i = 0; i < 48; i++) { var c = R.bridgeCells(R.isleOf('world'))[i]; assert.equal(R.ground(s, c[0], c[1]), null); assert.equal(R.ground(s, 90, 10), null, 'still in the mist'); r = R.layBridge(s, 'S'); assert(r.ok); assert.equal(R.ground(s, c[0], c[1]), 'bridge', 'walk on each block as it is laid'); if (kinds(r.events).indexOf('bridgePart') >= 0) parts++; }
+  assert.equal(parts, 3); assert(kinds(r.events).indexOf('isleOpen:world') >= 0); assert.equal(s.tray.S, 12); assert.equal(R.ground(s, 90, 10), 'mid'); assert.equal(s.tray.C, 1, 'a chest'); assert.equal(R.nextIsle(s), null);
+  s.tray.G = 1; assert(R.place(s, 'G', 119, 0, 37).ok, 'build in the furthest corner');
+});
+test('30 Dec 2026: a home in the new world counts; fire leaves it standing; weak blocks never land there', function () {
+  var s = openWorld(kid()); for (var x = 92; x <= 96; x++) for (var z = 8; z <= 12; z++) { if (x === 92 || x === 96 || z === 8 || z === 12) { if (x === 94 && z === 8) put(s, 'D', x, 0, z); else { put(s, 'S', x, 0, z); put(s, 'S', x, 1, z); } } put(s, 'S', x, 2, z); }
+  var h = R.house(s); assert(h.room && h.room.home, 'a home'); var n = Object.keys(s.b).length; s.fires = 1; s.fireOwed = true; R.fire(s); assert.equal(Object.keys(s.b).length, n);
+  for (var i = 0; i < 6; i++) R.addItem(s, { kind: 'straw', material: 'hay' }, rng(i + 1)); Object.keys(s.b).filter(function (k) { return s.b[k].t === 'H'; }).forEach(function (k) { assert(+k.split(',')[0] < C.plot, k); });
+  var t = Date.now(); for (i = 0; i < 50; i++) R.house(s); var ms = (Date.now() - t) / 50; console.log('     house check: ' + ms + ' ms'); assert(ms < 8, 'quick enough for an iPad');
+});
+test('30 Dec 2026: old or odd saves are safe, and the new plans need the new world', function () {
+  [undefined, null, {}, { world: null }, { world: { laid: 'x' } }, 7].forEach(function (v) { var s = kid(); s.unlocked = true; s.isl = v; assert.equal(R.isleOpen(s, 'world'), false); assert.equal(R.bridgeLaid(s, 'world'), 0); assert.equal(R.ground(s, 90, 10), null); });
+  var s = kid(); s.tray.S = 50; for (var i = 0; i < 20; i++) s.tray.M.push('l'); assert.equal(R.buyPlan(s, 'watchtower').ok, false); openWorld(s); s.tray.S = 50; assert(R.buyPlan(s, 'watchtower').ok);
+  [[74, 0], [82, 28], [110, 15], [119, 37], [95, 10]].forEach(function (c) { var sp = R.planSpot(s, 'watchtower', c[0], c[1]); assert(sp && sp.x0 >= 72 && R.usePlan(s, 'watchtower', sp.x0, sp.z0).ok, 'the plan goes in the world, clear of the lake: ' + c);
+    R.planCells('watchtower').forEach(function (q) { assert.equal(R.ground(s, sp.x0 + q[0], sp.z0 + q[2]), 'mid'); }); });
+  assert(Math.max.apply(null, R.planCells('watchtower').map(function (q) { return q[1]; })) >= 12);
+});
+test('30 Dec 2026: no height limit: a sound house goes up and up', function () {
+  var s = kid(); s.tray.S = 999; for (var y = 0; y < 40; y++) for (var x = 10; x < 14; x++) for (var z = 10; z < 14; z++) if (x === 10 || x === 13 || z === 10 || z === 13) assert(R.place(s, 'S', x, y, z).ok, [x, y, z].join());
+  assert.equal(R.topY(s), 40); assert.deepEqual(Object.keys(R.wobbly(s).all), []); assert.equal(Object.keys(s.b).length, 480);
+});
+test('30 Dec 2026: one block on one block wobbles; the bottom one never does; a wall, a doorway and posts under a roof are sound', function () {
+  var s = kid(); put(s, 'S', 10, 0, 10); assert.deepEqual(keys(R.wobbly(s).all), []); s.tray.S = 9; var r = R.place(s, 'S', 10, 1, 10); assert(r.ok && r.wobbly); assert.deepEqual(kinds(r.events).filter(function (k) { return k === 'wobbly'; }), ['wobbly']);
+  assert.deepEqual(keys(R.wobbly(s).all), ['10,1,10']);
+  put(s, 'S', 11, 0, 10); put(s, 'S', 11, 1, 10); assert.deepEqual(keys(R.wobbly(s).all), [], 'a friend beside it makes it steady');
+  var h = kid(); home(h); assert.deepEqual(keys(R.wobbly(h).all), [], 'a house');
+  var p = kid(); [[5, 5], [8, 5]].forEach(function (c) { for (var y = 0; y < 4; y++) put(p, 'S', c[0], y, c[1]); }); assert.equal(keys(R.wobbly(p).all).length, 6); for (var x = 5; x <= 8; x++) put(p, 'S', x, 4, 5); assert.deepEqual(keys(R.wobbly(p).all), [], 'an arch holds its posts');
+  var d = kid(); put(d, 'D', 6, 0, 6); assert.deepEqual(keys(R.wobbly(d).all), [], 'a door on its own');
+  var f = kid(); put(f, 'S', 6, 0, 6); put(f, 'L', 6, 1, 6); assert.deepEqual(keys(R.wobbly(f).all), [], 'a lamp on a block');
+  var g = kid(); for (var y = 0; y < 14; y++) { put(g, 'S', 5, y, 5); put(g, 'S', 6, y, 5); } var w = R.wobbly(g); assert.equal(keys(w.all).length, 12, 'two wide: steady up to 8 high'); assert(keys(w.now).length > 0);
+  var hh = kid(); put(hh, 'S', 5, 0, 5); put(hh, 'S', 5, 1, 5); put(hh, 'H', 5, 2, 5); assert.deepEqual(keys(R.wobbly(hh).all), [], 'a weak piece waits for the fire');
+});
+test('30 Dec 2026: too tall and thin falls at once, and nothing is ever lost', function () {
+  var s = kid(); s.tray.S = 9; for (var y = 0; y < 4; y++) assert(R.place(s, 'S', 10, y, 10).ok); var r = R.place(s, 'S', 10, 4, 10); assert(kinds(r.events).indexOf('toppled') >= 0);
+  assert.deepEqual(keys(s.b), ['10,0,10']); assert.equal(s.fallen.length, 4); assert.equal(s.tray.S, 4); var pb = R.putBack(s, 9); assert.equal(pb.moved, 4); assert.equal(s.tray.S, 8);
+});
+test('30 Dec 2026: the wind only takes what the child was told about, some nights, and never leaves a block in the air', function () {
+  var s = kid(); put(s, 'S', 10, 0, 10); put(s, 'S', 10, 1, 10); R.nextDay(s); assert.equal(keys(s.b).length, 2, 'not told yet'); assert(!s.blew);
+  var fell = 0; for (var i = 0; i < 40; i++) { var t = kid(); t.day = i + 1; put(t, 'S', 10, 0, 10); put(t, 'S', 10, 1, 10); assert.equal(R.warnWobble(t).length, 1); R.nextDay(t); if (t.blew) { fell++; assert.equal(t.blew.n, 1); assert.equal(t.fallen.length, 1); assert(t.b['10,0,10']); } } assert(fell > 10 && fell < 30, 'about half: ' + fell);
+  for (var q = 0; q < 300; q++) { var g = rng(q + 7), u = kid(); u.day = q; for (var n = 0; n < 40; n++) { var x = 10 + Math.floor(g() * 5), z = 10 + Math.floor(g() * 4), y = Math.floor(g() * 6); u.tray.S = 5; R.place(u, 'S', x, y, z); }
+    var all = Object.keys(u.b).length + u.fallen.length; R.warnWobble(u); R.wind(u); assert.equal(Object.keys(u.b).length + u.fallen.length, all, 'every block is somewhere');
+    var h = R.stands(u, function () { return true; }); Object.keys(u.b).forEach(function (k) { assert(h[k] != null, 'nothing in the air: ' + k + ' seed ' + q); }); }
+});
 
 console.log(passed + ' tests passed' + (process.exitCode ? ', SOME FAILED' : ''));

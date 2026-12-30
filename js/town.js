@@ -13,6 +13,7 @@
 // Saved:  state.town (kv 'town', shared): { done: [ids], cur: { id, got: {gold, silver, gem}, by: {kidId: true}, fullDay } }
 //         on each child's farm f: me (js/avatar.js), bag {gold, silver, gem}, bagDay/bagToday (daily cap), stall (true once built),
 //         seen [project ids whose opening they've celebrated], wishDay (fountain).
+import '../docs/rock-world/bible.js';
 import { farmerSVG, freshMe, has, SKINS, HAIR_COLOURS, HAIRS, OUTFITS, HATS, PAINTED, paintedSVG } from './avatar.js';
 
 const ART = 'farm-art/';
@@ -32,7 +33,7 @@ export const PROJECTS = [
   { id: 'clock', name: 'Clock tower', icon: '🕰️', img: 't-clock', x: 64, y: 35, w: 8.5, need: { gold: 16, silver: 16, gem: 8 },
     perk: 'Everyone gets 1 extra build move on their farm every day.', open: 'The clock tower is ticking! You get 1 extra build move on your farm every day.' },
 ];
-export const VERSE = 'Everyone who hears my words and does them is like a wise man who built his house on the rock. (Matthew 7:24)';
+export const VERSE = `${globalThis.BIBLE.text('Matthew 7:24')} Matthew 7:24.`;   // NKJV
 
 // Market stall recipes: goods from the basket in, one made thing out. `needs` a town project for some.
 export const RECIPES = [

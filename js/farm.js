@@ -93,14 +93,17 @@ const RAINBOW_CHANCE = 0.03;
 // What a child gets for selling a grown animal. They choose which one, say goodbye, and can bring it back
 // within 10 seconds (see "selling an animal" below).
 // 21 Nov 2026 (Joel): an animal always sells for LESS than it cost, so buying and selling never makes coins.
-// An animal remembers what was paid for it (`paid`) and sells for 70% of that (a 🪙 30 egg hen sells for 🪙 20,
-// a 🪙 1500 dinosaur egg dinosaur for 🪙 1050). Animals born on the farm, gifts, new friends and animals from
-// before 21 Nov use this table, which sits under the cheapest way to get each one (mystery egg 🪙 30,
-// piglet 120, lamb 150, calf 350; the new friends' homes cost 150 to 450).
-const SELL_SHARE = 0.7;
-export const SELL = { chicken: 20, duck: 20, lizard: 20, snake: 20, croc: 20, komodo: 20, sheep: 100, pig: 80, cow: 240, dino: 20, turkey: 35,
-  platypus: 60, echidna: 60, kookaburra: 60, wombat: 80, koala: 100, roo: 120,
-  crab: 80, turtle: 70, squid: 70, puffer: 70, octopus: 70, manta: 150 };
+// 30 Dec 2026 (Joel): "the dinosaurs should be able to be sold for half the price. Everything should be able to be sold for
+// roundabout half the price that they were purchased." An animal remembers what was paid for it (`paid`) and sells for half of
+// that (was 70%). A dinosaur is always worth at least half a dinosaur egg (🪙 750), however it came: one given back by a
+// grown-up or hatched from another egg has no big price remembered, and used to sell for 🪙 20.
+// Animals born on the farm, gifts, new friends and animals from before 21 Nov use this table: half the cheapest way to get
+// each one (mystery egg 🪙 30, turkey egg 60, piglet 120, lamb 150, calf 350, bush and pool eggs 150). A friend who came with
+// a home (wombat, koala, kangaroos, crab, manta) sells for less, so friend + half the home is never more than the home cost.
+const SELL_SHARE = 0.5;
+export const SELL = { chicken: 15, duck: 15, lizard: 15, snake: 15, croc: 15, komodo: 15, sheep: 75, pig: 60, cow: 175, dino: 750, turkey: 30,
+  platypus: 75, echidna: 75, kookaburra: 75, wombat: 80, koala: 100, roo: 120,
+  crab: 80, turtle: 75, squid: 75, puffer: 75, octopus: 75, manta: 150 };
 // "hen" reads better than "chicken" when saying goodbye.
 // 29 Nov 2026 (Joel): "when you buy a rare egg or a mystery egg, once the animals grow up they should be able to sell for more
 // than what they purchased the egg for, and a few in there that are really particularly special ones, and some that are just a
@@ -118,14 +121,16 @@ const VERY_SPECIAL_CHANCE = 1 / 8;
 const specialOf = (a) => (a.special && a.paid > 0 && SPECIAL[a.special]) || null;
 export const sellPrice = (a) => {
   const sp = specialOf(a);
-  if (sp) return Math.ceil((a.paid * sp.times) / 5) * 5;
+  if (sp) return Math.max(Math.ceil((a.paid * sp.times) / 5) * 5, a.type === 'dino' ? SELL.dino : 0);
+  if (a.type === 'dino') return SELL.dino;
   return a.paid > 0 ? Math.max(5, Math.floor((a.paid * SELL_SHARE) / 5) * 5) : SELL[a.type];
 };
 // 28 Dec 2026 (the kids, via Joel: "sell their structures and things like that as well ... significantly less than what they purchased
-// it for, maybe like 20%"): anything built on the farm, an extra garden bed or the market stall sells for 20% of its coins.
-// Job stars are not given back. 20% is always less than the price, so buying and selling never makes coins.
+// it for, maybe like 20%"): anything built on the farm, an extra garden bed or the market stall can be sold.
+// 30 Dec 2026 (Joel): now half the price, like everything else.
+// Job stars are not given back. Half is always less than the price, so buying and selling never makes coins.
 // Not for sale: land, and the shears and milk bottles (small tools a farm can't run without).
-export const BUILD_SHARE = 0.2;
+export const BUILD_SHARE = 0.5;
 export const buildingSellPrice = (price) => Math.max(1, Math.floor(price * BUILD_SHARE));
 // The little badge in front of a special animal's name (⭐ or ✨), or nothing.
 const badgeOf = (a) => (specialOf(a) ? `${specialOf(a).badge} ` : '');
@@ -146,7 +151,7 @@ function byeWords(type) {
 export const SHOP = [
   // Selling a grown animal: the child picks which one next. Only shows when they have a grown animal.
   { id: 'sell', sell: true, icon: '👋', name: 'Sell an animal', price: 0, level: 1, does: 'Choose a grown animal to go to a happy new farm, and get coins for it.' },
-  { id: 'sellbuild', sell: true, icon: '🏷️', name: 'Sell a building', price: 0, level: 1, does: 'Choose something you built. You get back 1 coin for every 5 it cost. Job stars do not come back.' },
+  { id: 'sellbuild', sell: true, icon: '🏷️', name: 'Sell a building', price: 0, level: 1, does: 'Choose something you built. You get back half the coins it cost. Job stars do not come back.' },
   { id: 'egg', icon: '🥚', name: 'Mystery egg', price: 30, level: 1, does: "Hatch it to see what's inside! Usually a chicken… sometimes a duck, a lizard, a cheeky snake, a crocodile, a Komodo dragon… or, very rarely, a dinosaur! Every animal inside is ⭐ special (a few are ✨ very special): grown up, it sells for more than the egg cost!" },
   { id: 'repair', icon: '🪵', name: 'Fix the fence', price: 10, level: 1, does: 'Keeps the fox out for another week.' },
   { id: 'veg', icon: '🥕', name: 'Vegetable patch', price: 60, stars: 5, level: 1, building: true, does: 'Grows carrots and greens: 2 free feeds every day you feed your animals.' },
@@ -1533,7 +1538,7 @@ export function createFarm(ctx) {
     const list = buildingsOf(farmOf(k.id));
     if (!list.length) return;
     ctx.speak('Which one do you want to sell? Tap one.', true);
-    const el = overlay(`<h2>Sell which one?</h2><p>You get back 🪙 1 for every 🪙 5 it cost.</p>
+    const el = overlay(`<h2>Sell which one?</h2><p>You get back half the 🪙 it cost.</p>
       <div class="pals sell-list">${list.map((b) => `
         <button class="pal${b.stop ? ' stop' : ''}" data-pick="${b.id}">${buildingPic(b)}<b>${esc(b.name)}</b><small>${b.stop ? `🔒 ${esc(b.stop)}` : `+ 🪙 ${buildingSellPrice(b.price)}`}</small></button>`).join('')}</div>
       <button class="farm-btn" data-close>Keep them all 💛</button>`, (e) => {
@@ -1547,10 +1552,10 @@ export function createFarm(ctx) {
   }
   function sureToSell(k, b) {
     const get = buildingSellPrice(b.price), name = b.name.toLowerCase();
-    ctx.speak(`Are you sure you want to sell your ${name}? It cost ${b.price} coins. You only get ${get} back. Hold the button to sell.`, true);
+    ctx.speak(`Are you sure you want to sell your ${name}? It cost ${b.price} coins. You get half, ${get} coins, back. Hold the button to sell.`, true);
     const el = overlay(`<div class="reveal-animal">${buildingPic(b)}</div>
       <h2>Are you sure you want to sell your ${esc(name)}?</h2>
-      <p>It cost 🪙 ${b.price}. You only get 🪙 ${get} back, and no ⭐ job stars.</p>
+      <p>It cost 🪙 ${b.price}. You get half back: 🪙 ${get}, and no ⭐ job stars.</p>
       <button class="farm-btn sell" data-hold style="position:relative;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none">
         <i style="position:absolute;inset:0 auto 0 0;width:0;background:#4ade80"></i><span style="position:relative">Hold to sell 🏷️</span></button>
       <button class="farm-btn" data-keep>Keep it 💛</button>`, (e) => {

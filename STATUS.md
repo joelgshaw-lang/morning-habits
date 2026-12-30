@@ -1,5 +1,23 @@
 # Morning Habits app: status
 
+Updated 30 Dec 2026 (app v110, pushed 30 Dec after Joel's "Once you're done, put it live"; Joel to check on the iPad).
+
+### 🌉 Five changes from Joel's voice notes (30 Dec 2026, v110)
+- **1. A long bridge to a whole new world (Rock World).** Joel: "the side island is still too small", then "it would be awesome if the whole other world opens up, but they have to build a significant bridge to it ... it's further".
+  - The family middle is 4 times bigger (16 by 16). Nothing already built there moves.
+  - When the home is done and has a window and 2 things inside, a bridge of 48 good blocks can start (gold, silver, gems or treasure stones; tap the blue squares). Lamps light every 12 blocks.
+  - When it is finished the mist lifts: a new world of 48 by 48 with a lake, a blossom wood, giant crystals and a city on a hill (Matthew 5:14). Also a treasure chest and 3 new plans: garden house, fishing boat, tall watchtower.
+  - 📐 Plans has "Go there" buttons at the top, so nobody has to walk the whole way. Fire never harms good blocks there, and hay never lands there.
+- **2. No height limit.** Single stacks of 4 or more sway and say "That is wobbly!". On the next day the wind can bring down lone stacks, and thin towers. Blocks joined to a wall are safe. Fallen blocks are never lost: they wait under "Put back". (The computer's own limit is 300 blocks high.)
+- **3. Whole Bible verses, New King James Version**, everywhere: memory verses, the 9 fruits, the town church, and Rock World's focus, plans and key. They are all in one file, `docs/rock-world/bible.js`. Hard old words get a short "means" line. Learned verses stay learned. The publisher allows up to 500 verses without asking, if its credit line shows: Grown-ups → Settings → 🔄 App.
+- **4. Everything sells for half its price** (animals were 70%, buildings 20%). A dinosaur is always worth at least 750, however it came. Special eggs keep their bonus (Joel, 29 Nov). Not for sale: land, eggs, outfits, and the shears and milk bottles.
+- **5. Sounding out in "I'll read".** After 5 quiet seconds, or one wrong go, the word pops up big, cut into its sounds (sh·e·d, spa·ghet·ti), and each part lights up. Orange letters are tricky ones to learn by heart. A second wrong go, 7 more quiet seconds, or a tap: Heart says it slowly. After 4 wrong goes Heart says it and she moves on, as before.
+- **Code:** `CONFIG.isles`, `layBridge`, `wobbly`, `wind` in world-rules.js; `drawIsles` in world.html; `SELL_SHARE`, `BUILD_SHARE`, `SELL` in js/farm.js; `books/sounds.js` and the card in `books/listen.js` (`PAUSE`, `FIRST`, `SLOW`).
+- **A new book also needs:** `tools/voice/book-slow.py <dir>` after book-words.py (audio/words-slow.json, also in `ART`), and a look over how `books/sounds.js` cuts its new words.
+- **Tested (30 Dec):** 97 rule checks, 26 page checks, and whole-verse and word-sound checks all pass. Two pretend players (ages 6 and 8) and a code check went through it; the real bugs they found are fixed (signs too big, loose blocks on the bridge, blank screen near the mist, the wind's message getting lost, the pop-up jumping to a little word). Chrome's and Safari's engines, both ways up, sky and sea. Saved for offline: the board and the book open with no internet. Rock World still needs the internet to start, as before.
+- **Not tried:** the real iPad, Annabelle's real voice, take-turns with the pop-up card, a child's real save (none was opened).
+- **Joel's next idea (30 Dec), not built:** "actually get their worlds to connect ... after a longer period of time, if they build enough houses ... they can actually connect to their other siblings' worlds." All the children's worlds are saved on the same iPad, so it can work without the internet.
+
 Updated 30 Dec 2026 (app v109, pushed 30 Dec after Joel's "Yes, go live"; Joel to check on the iPad with Annabelle).
 
 ### 🎤 She reads to the iPad (30 Dec 2026, v109)

@@ -1,6 +1,6 @@
 // Offline support: serve from cache first, refresh the cache in the background.
 // Bump VERSION when you deploy a change so old files are cleared.
-const VERSION = 'v109';   // (30 Dec 2026) My reading: she reads to the iPad, taking turns, and a daily limit on Read to me
+const VERSION = 'v110';   // (30 Dec 2026) Rock World's long bridge and new world, no height limit, whole NKJV verses, selling for half, sounding words out
 const CACHE = `morning-${VERSION}`;
 // The Heart voice recordings (audio/voice/, about 4,750 small files). A changed line gets a new file name, so a recording never goes
 // out of date: they stay in their own store through updates, and only new ones are fetched.
@@ -37,6 +37,7 @@ const ASSETS = [
   './js/ask-words.js',
   './js/fruit.js',
   './js/fruits.js',
+  './docs/rock-world/bible.js',
   './js/fruit-art.js',
   './fruit.css',
   './icons/icon-192.png',
@@ -48,8 +49,10 @@ const ASSETS = [
 // download (v46, v47) could stop the whole update from arriving.
 const ART = [
   './books/listen.js',
+  './books/sounds.js',
   './books/josie-plum-big-blue-pot/audio/words.json',
   './books/josie-plum-big-blue-pot/audio/times.json',
+  './books/josie-plum-big-blue-pot/audio/words-slow.json',
   './books/josie-plum-big-blue-pot/art.js',
   './books/josie-plum-big-blue-pot/audio/p0.mp3',
   './books/josie-plum-big-blue-pot/audio/p1.mp3',

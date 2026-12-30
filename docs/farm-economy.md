@@ -80,11 +80,11 @@ Mystery eggs, mystery boxes, fence repairs, feed, shears and milk bottles need n
 
 🐍 **Surprise snake:** it boings out of the egg, hisses and wiggles, and now **stays on the farm** (from 2 Nov 2026). Judah's earlier snake came home as a grown snake.
 
-**Selling (halved 24 Nov 2026):** eggs 8 · duck eggs 10 · golden eggs 20 · 🌈 rainbow eggs 50 · wool 15 · milk 10 · apples 3 · honey 10 · truffles 8. In the shop, a grown animal can be sold: hen 40, lizard 75, snake 75. The 🏪 farm stand adds 1 coin for every 5.
+**Selling (halved 24 Nov 2026):** eggs 8 · duck eggs 10 · golden eggs 20 · 🌈 rainbow eggs 50 · wool 15 · milk 10 · apples 3 · honey 10 · truffles 8. In the shop, a grown animal sells for half what was paid (30 Dec 2026): hen 15, turkey 30, pig 60, sheep 75, cow 175, 🦕 dinosaur 750 however it came. Animals from bought mystery, rare and treasure eggs are ⭐ special and still sell for more than the egg. Buildings, extra garden beds and the market stall also sell for half their coins (no stars back). The 🏪 farm stand adds 1 coin for every 5.
 
 **Rules for animals:**
 - Animals never die. Hungry animals just stop making things until they're fed.
-- Space is limited until the big barn: 8 small animals, 2 sheep, 1 cow. After the barn: 14, 4 and 3. A grown hen can be sold for 40 to make room. Dinosaurs: 1 (2 with the barn).
+- Space is limited until the big barn: 8 small animals, 2 sheep, 1 cow. After the barn: 14, 4 and 3. A grown hen can be sold to make room. Dinosaurs: 1 (2 with the barn).
 - A new farm starts with a free mystery egg, 5 free feeds and a fence that lasts 7 days.
 
 **The fence and the fox:**
@@ -112,7 +112,7 @@ All twelve cost **2,700 coins and 270 stars**, about a month of stars on top of 
 - **Kid-true:** the egg-layers really hatch from eggs and the app reads the fact aloud ("Platypuses lay eggs! A baby platypus is called a puggle."). Zoom comes by the jetty because manta ray babies are born, not hatched.
 - **One of each.** Sea friends only live in the rock pool and swim there on the field. Eggs always hatch someone new; once all have hatched the egg shows "All hatched ✓".
 - **No income.** Only perk: Digby sometimes digs up a decoration (no coin value). Tapping any friend plays their sound and reads their personality or fact.
-- **Selling:** same pick → goodbye → hold → "Bring it back" steps. Prices: platypus, echidna, kookaburra 60 · squid, turtle, puffer, octopus 70 · wombat 80 · crab 80 · koala 100 · kangaroos 120 · manta 150. If a home's friend is sold, the shop offers "Invite back" for the same price they sold for (no stars), so selling and inviting back never makes coins.
+- **Selling:** same pick → goodbye → hold → "Bring it back" steps. Prices: platypus, echidna, kookaburra, squid, turtle, puffer, octopus 75 (half their egg) · wombat 80 · crab 80 · koala 100 · kangaroos 120 · manta 150. If a home's friend is sold, the shop offers "Invite back" for the same price they sold for (no stars), so selling and inviting back never makes coins.
 - **Moods:** each picture looks hungry until fed today, sleepy once the night window opens (after 6pm), and happy otherwise.
 - **Goal bar:** at Big Farm, once the calf is bought, it suggests the next friend. At Dream Farm it suggests the barn, windmill and farmhouse first, then the rock pool, the big farmhouse, the other friends, then the dinosaur egg.
 
