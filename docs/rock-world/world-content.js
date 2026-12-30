@@ -107,6 +107,8 @@
     },
     outOfPieces: { 6: "That's all your pieces for today. You can still walk and look around.", 8: "That's today's pieces. You can still walk about, go inside and look around.", 12: "That's today's pieces. Walk about, go inside, have a look." },
     closer: 'Closer now. Tap again to build.',
+    screen: { full: { 6: 'Full screen! Tap the cross at the top to see the buttons again.', 8: 'Full screen: more room to build. Tap the cross at the top to bring the buttons back.' }, usual: 'The buttons are back.',
+      pick: 'Choose what shows on your screen.' },
     scene: { sky: '☁️ Your rock floats in the sky.', sea: '🌊 Your rock stands in the sea. Wise builders build on the rock!' },
     madeOne: 'You made a {piece}. Tap where it goes.',
     madeLater: 'You made a {piece}! It is in your tray for your next building time.',

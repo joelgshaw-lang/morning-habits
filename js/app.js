@@ -172,7 +172,7 @@ const portal = createPortal({
   endGrace: () => { grownUntil = 0; }, coinTarget: (id) => coinTarget(id),
   version: () => state.appVersion || '', updateNow: () => updateNow(),
   quickSection: (k) => quick.sectionHTML(k), quickHandle: (b) => quick.handle(b), quickWaiting: (id) => quick.waitingFor(id).length,
-  openRock: (id) => openRock(id), openRockTest: () => openRockTest(), rockWorldOn: () => rockWorldOn(),
+  openRock: (id) => openRock(id),
   sendToRock: (...a) => sendToRock(...a), spelling: () => spelling, ask: () => ask, reading: () => reading,
 });
 const quick = createQuick({
@@ -343,24 +343,22 @@ async function pauseSpelling(id) {
   renderKid();
 }
 
-// ---------- Build on the Rock (docs/rock/play.html in live mode, shown in a frame) ----------
+// ---------- Rock World, the children's building (docs/rock-world/world.html, shown in a frame) ----------
+// The old Build on the Rock game (docs/rock/) was taken out in v111 (30 Dec 2026, Joel). Its saves ('rock-live.<kid>') are left
+// alone: Rock World copies a child's old blocks from there the first time it opens.
 // Real life sends it pieces through a small inbox in localStorage (the page collects them):
 // gold = a finished prayer timer, silver = a finished morning or night routine (once each a day),
 // a gem or wood / hay / stubble = a front-board moment a grown-up kept at night (quick.js).
-// (27 Nov 2026, Joel: "push it to their ones live ... still keep the other one around") every piece goes to BOTH games, each
-// with its own inbox (each game empties the one it reads): Rock World 'rockworld.inbox.<kid>' and Build on the Rock
-// 'rock.inbox.<kid>'. A rebuild pack (bought with coins) goes only to the game the children are using.
-const rockWorldOn = () => { try { return localStorage.getItem('rockworld.use') !== 'old'; } catch { return true; } };
+// Pieces wait in 'rockworld.inbox.<kid>' until the page collects them.
 function sendToRock(kidId, item) {
   try { farm.townPiece(kidId, item.kind); } catch {}   // 🏘️ gold, silver and gems also go in the child's town bag (26 Nov 2026, js/town.js)
-  const boxes = item.kind === 'rebuild' ? [rockWorldOn() ? 'rockworld.inbox' : 'rock.inbox'] : ['rockworld.inbox', 'rock.inbox'];
-  for (const b of boxes) { try { const key = `${b}.${kidId}`, list = JSON.parse(localStorage.getItem(key) || '[]'); list.push({ t: clock.now().toISOString(), ...item }); localStorage.setItem(key, JSON.stringify(list.slice(-400))); } catch {} }
+  for (const b of ['rockworld.inbox']) { try { const key = `${b}.${kidId}`, list = JSON.parse(localStorage.getItem(key) || '[]'); list.push({ t: clock.now().toISOString(), ...item }); localStorage.setItem(key, JSON.stringify(list.slice(-400))); } catch {} }
 }
 // 9 Dec 2026 (Joel: moments go to the building straight away): a moment a grown-up says ✕ Not quite to (or removes from the
 // board) comes back off the building. Still waiting in an inbox: taken out. Already collected by Rock World: it gets an
 // 'unsend' note and takes the block (or gems) back itself, if nothing has been built on it.
 function unsendRock(kidId, qid) {
-  for (const b of ['rockworld.inbox', 'rock.inbox']) {
+  for (const b of ['rockworld.inbox']) {
     try {
       const key = `${b}.${kidId}`, list = JSON.parse(localStorage.getItem(key) || '[]'), keep = list.filter((x) => x.q !== qid);
       if (keep.length === list.length && b === 'rockworld.inbox') keep.push({ t: clock.now().toISOString(), kind: 'unsend', q: qid });
@@ -368,20 +366,8 @@ function unsendRock(kidId, qid) {
     } catch {}
   }
 }
-// The grown-ups test space: the same game with endless blocks, Fire now and Start again, saved apart from the children.
-function openRockTest() {
-  state.rockOpen = true;
-  state.rockTest = true;
-  state.autoHomeAt = 0;
-  state.lastTouch = Date.now();
-  const el = document.createElement('div');
-  el.className = 'rock-frame';
-  const q = new URLSearchParams({ live: '1', sandbox: '1', kid: 'grownup-test', name: 'Test space', age: '12' });
-  el.innerHTML = `<iframe src="./docs/rock/play.html?${q}" title="Build on the Rock: test space" allow="autoplay"></iframe>`;
-  document.body.appendChild(el);
-}
 // 🏰 Morning touch (26 Nov 2026, round 1): once a day, after the morning is all done and until the morning window
-// closes, "My building (1 minute)" opens a short building panel (play.html touch=1) that closes itself after 90 seconds.
+// closes, "My building (1 minute)" opens a short building panel (world.html touch=1) that closes itself after 90 seconds.
 // 9 Dec 2026 (Joel: "allow them 60 seconds of building in the morning ... after they finished their chores"; "they never see it"):
 // it was only offered until the morning window closed (7:30), and most mornings the jobs finish after that. Now it is offered
 // once the morning jobs are all done, any time before noon (the morning tab shows until 11; the extras tab until noon too).
@@ -426,7 +412,6 @@ async function rockVisit(id) {
 }
 function openRockNow(id, opt = {}) {
   const k = kid(id);
-  state.rockTest = false;
   state.rockOpen = true;
   state.kidId = id;
   state.day = state.days[id];
@@ -444,17 +429,13 @@ function openRockNow(id, opt = {}) {
   if (opt.late) q.set('late', '1');   // (26 Nov 2026, round 2) "Your morning pieces" after school
   // (26 Nov 2026, round 2) the heart goal first: today's fruit and its small "I will" from the plan (grow.js)
   try { const plan = grow.goalToday(id), f = plan && fruitById(plan.fruit); if (f) { q.set('fruit', f.name); if (f.practice) q.set('will', f.practice); } } catch (_) { /* no plan today */ }
-  // 🌍 Rock World is the children's building from v84 (27 Nov 2026). Grown-ups → App can switch back to Build on the Rock.
-  el.innerHTML = rockWorldOn()
-    ? `<iframe src="./docs/rock-world/world.html?${q}" title="Rock World" allow="autoplay"></iframe>`
-    : `<iframe src="./docs/rock/play.html?${q}" title="Build on the Rock" allow="autoplay"></iframe>`;
+  el.innerHTML = `<iframe src="./docs/rock-world/world.html?${q}" title="Rock World" allow="autoplay"></iframe>`;
   document.body.appendChild(el);
 }
 function closeRock() {
   state.rockOpen = false;
   document.querySelector('.rock-frame')?.remove();
   state.lastTouch = Date.now();
-  if (state.rockTest) { state.rockTest = false; return render(); }
   renderKid();
 }
 window.addEventListener('message', (e) => {

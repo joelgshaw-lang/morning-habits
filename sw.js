@@ -1,6 +1,6 @@
 // Offline support: serve from cache first, refresh the cache in the background.
 // Bump VERSION when you deploy a change so old files are cleared.
-const VERSION = 'v110';   // (30 Dec 2026) Rock World's long bridge and new world, no height limit, whole NKJV verses, selling for half, sounding words out
+const VERSION = 'v111';   // (30 Dec 2026) Rock World full screen and My screen; the old Build on the Rock taken out; the game's code split into small parts
 const CACHE = `morning-${VERSION}`;
 // The Heart voice recordings (audio/voice/, about 4,750 small files). A changed line gets a new file name, so a recording never goes
 // out of date: they stay in their own store through updates, and only new ones are fetched.
@@ -38,6 +38,8 @@ const ASSETS = [
   './js/fruit.js',
   './js/fruits.js',
   './docs/rock-world/bible.js',
+  './docs/rock-world/world.html', './docs/rock-world/world.css', './docs/rock-world/world-rules.js', './docs/rock-world/world-content.js',
+  './docs/rock-world/world-save.js', './docs/rock-world/world-draw.js', './docs/rock-world/world-blocks.js', './docs/rock-world/world-play.js', './docs/rock-world/world-touch.js', './docs/rock-world/world-tests.js', './docs/rock-world/world-screen.js', './docs/rock-world/world-focus.js', './docs/rock-world/world-lands.js',
   './js/fruit-art.js',
   './fruit.css',
   './icons/icon-192.png',
