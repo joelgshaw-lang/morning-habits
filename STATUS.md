@@ -2,9 +2,9 @@
 
 Older history (before 28 Dec 2026) is in `docs/STATUS-history.md`. Working on Rock World? Read `docs/rock-world/README.md` first: it says which small file to open.
 
-Updated 30 Dec 2026 (app v111, **NOT live yet**: waiting for Joel's yes. The iPads have v110.)
+Updated 30 Dec 2026 (app v111, pushed 30 Dec after Joel's "Yes, go live"; Joel to check on the iPad).
 
-### ⛶ More room to build, and a clean-up (30 Dec 2026, v111, not live)
+### ⛶ More room to build, and a clean-up (30 Dec 2026, v111, live)
 - **⛶ Full screen (Joel):** one tap hides the buttons and boxes in Rock World. The pieces, walk stick, Jump and the building clock stay. "✕ Buttons" brings the rest back. Each visit starts on the usual screen.
 - **🎛️ My screen (Joel: "toggle things on and off"):** each child chooses what shows, once for the usual screen and once for full screen. Kept for each child (pref `screen`). "In the sky / In the sea" moved in here. Helper words that are hidden still show for a few seconds, so no warning is missed.
 - **Taken out (Joel: "previous iteration need to be taken out"):** the old Build on the Rock game (`docs/rock/`), its switch-back button, its two test pages in Settings, dead code, and recordings nothing uses. **Children's old saves are not touched** (`rock-live.<kid>`), and a child new to Rock World still gets their old blocks. Now only one game gets each piece.
