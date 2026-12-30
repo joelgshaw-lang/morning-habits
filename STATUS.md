@@ -1,5 +1,15 @@
 # Morning Habits app: status
 
+Updated 30 Dec 2026 (app v106, pushed 30 Dec after Joel's "Yes, go live"; Joel to check on the iPad).
+
+### 📚 My reading (30 Dec 2026, v106)
+- **What (Joel):** Annabelle opens the iPad whenever she wants, reads a chapter book to somebody, and a grown-up checks it off. A "📚 My reading" button is in her column all day: pick the book and who she reads to, open Libby (free library books) or use a paper book, then a grown-up's PIN.
+- **Morning job:** her reading job now only ticks after the grown-up check. Its time is when the 5 minutes finished, so waiting for a grown-up never costs coins.
+- **Extra reading:** every 5 more minutes checked off = 2 coins (`COINS.readMore`, Claude's guess) plus an extra farm or building visit, until the day's limit. After that, coins only. Coins have no limit.
+- **6 game plays a day:** for every child, farm and building together, extra visits included (`settings.visits.plays`, Grown-ups → Settings → ⏳ Visits). The 1-minute morning building doesn't count.
+- **Code:** js/reading.js; `readClock`, `reading`, `visitToWin`, `playsLeft`, `capped` in js/app.js; `d.won` on the day; kv `reading` (the list of books, so it is in the online backup).
+- **Tested** with pretend data in Chrome's and Safari's engines, with the update from v103 and offline. **Not tried:** the real iPad, Libby opening from the app. Needs a Gold Coast Libraries card in Libby.
+
 Updated 30 Dec 2026 (app v105, pushed 30 Dec after Joel's "Yes, put it live"; Joel to check on the iPad).
 
 ### 💛 The whole app speaks in the Heart voice (30 Dec 2026, v105)

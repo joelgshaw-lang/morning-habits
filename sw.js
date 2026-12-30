@@ -1,6 +1,6 @@
 // Offline support: serve from cache first, refresh the cache in the background.
 // Bump VERSION when you deploy a change so old files are cleared.
-const VERSION = 'v105';   // (30 Dec 2026) the app speaks in the recorded Heart voice
+const VERSION = 'v106';   // (30 Dec 2026) My reading: a grown-up checks it off, extra reading earns coins, 6 game plays a day
 const CACHE = `morning-${VERSION}`;
 // The Heart voice recordings (audio/voice/, about 4,750 small files). A changed line gets a new file name, so a recording never goes
 // out of date: they stay in their own store through updates, and only new ones are fetched.
@@ -31,6 +31,7 @@ const ASSETS = [
   './js/voice.js',
   './audio/voice/index.json',
   './js/spelling.js',
+  './js/reading.js',
   './js/spelling-words.js',
   './js/ask-spell.js',
   './js/ask-words.js',

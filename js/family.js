@@ -9,6 +9,7 @@ export const COINS = {
   morningAll: 3,    // every morning job done on time
   // Morning rule: start by settings.startBy (7:15), or that morning's job coins are lost. Job stars still count.
   nightJob: 1,      // each night job
+  readMore: 2,      // 📚 every 5 extra minutes of reading a grown-up checked off (30 Dec 2026)
   startMax: 4,      // start night jobs within 5 minutes of "Dinner's finished"…
   startStep: 1,     // …then 1 fewer coin for every 5 minutes of waiting
   startStepMin: 5,
@@ -180,6 +181,7 @@ function dayCoins(settings, kid, day, fam) {
     const extra = Math.max(0, Math.min(h.bonusTo, Math.floor(practiceMs(p) / 60000)) - h.minutes);
     if (extra) items.push({ coins: extra, why: `${extra} extra keyboard minute${extra === 1 ? '' : 's'}` });
   }
+  if (day.won?.n) items.push({ coins: day.won.n * COINS.readMore, why: `${day.won.n * 5} extra minutes of reading` });
   // "Last night 🛏️", chosen by a grown-up this morning.
   const bed = day.lastNight ? bedtimeBonus(day.lastNight.how) : 0;
   if (bed) items.push({ coins: bed, why: day.lastNight.how === 'stayed' ? 'Stayed in bed last night' : 'Only got up once last night' });

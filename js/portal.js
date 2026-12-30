@@ -290,6 +290,7 @@ export function createPortal(ctx) {
   const VISIT_ROWS = [
     ['farm', '🐔', 'Farm visits a day', 0, 6], ['farmMin', '⏱️', 'Minutes in each farm visit', 1, 15],
     ['rock', '🏗️', 'Build on the Rock visits a day', 0, 6], ['rockMin', '⏱️', 'Minutes in each building visit', 1, 15],
+    ['plays', '🎮', 'Most game plays a day, extra visits included', 1, 12],
   ];
   const visitSet = () => ({ ...DEFAULT_SETTINGS.visits, ...(state.settings.visits || {}) });
   function visitsTab() {

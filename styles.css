@@ -1542,3 +1542,14 @@ button.w2-it { pointer-events: auto; cursor: pointer; }
 .ask-word { letter-spacing: 0.12em; overflow-wrap: anywhere; }
 .ask-screen:not(:has(.sp-keys)) > header { margin-bottom: auto; }
 .ask-screen:not(:has(.sp-keys)) > :last-child { margin-bottom: auto; }
+/* 📚 Annabelle's reading (js/reading.js, 30 Dec 2026) */
+.rd-screen h3 { font-size: 26px; margin: 4px 0 0; }
+.rd-screen .rd-status { font-size: 30px; font-weight: 800; opacity: 1; font-variant-numeric: tabular-nums; }
+.rd-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; max-width: 900px; }
+.rd-chip { min-height: 54px; padding: 8px 20px; border: 0; border-radius: 27px; background: rgba(255, 255, 255, 0.16); color: #fff; font: inherit; font-size: 21px; font-weight: 800; }
+.rd-chip.on { background: #ffe066; color: #1b1d45; }
+.rd-screen a.btn { text-decoration: none; }
+.rd-check { background: rgba(255, 255, 255, 0.14); color: #fff; box-shadow: none; }
+.rd-check.ready { background: #bbf7d0; color: #14532d; }
+.rd-screen .rd-past { font-size: 18px; }
+.rd-in { width: 100%; box-sizing: border-box; min-height: 56px; margin: 10px 0; padding: 0 14px; border: 2px solid #d1d5db; border-radius: 14px; font: inherit; font-size: 22px; }

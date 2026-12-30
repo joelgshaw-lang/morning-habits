@@ -36,7 +36,7 @@ export const DEFAULT_SETTINGS = {
   version: 15,
   // 28 Dec 2026 (Joel): how many farm and Build on the Rock visits each child gets a day, and the minutes in each.
   // Grown-ups change them in Grown-ups → Settings → ⏳ Visits.
-  visits: { farm: 2, farmMin: 3, rock: 2, rockMin: 3 },
+  visits: { farm: 2, farmMin: 3, rock: 2, rockMin: 3, plays: 6 },
   reviewDay: 0,   // 🗓️ weekly review day (0 = Sunday … 6 = Saturday), first thing that morning (24 Nov 2026)
   windowOpen: '06:30',
   noStart: ['judah'], // (28 Dec 2026, Joel) children with no start-by time: their morning coins never depend on when they start

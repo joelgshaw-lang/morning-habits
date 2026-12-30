@@ -8,6 +8,7 @@ import { createQuick } from './quick.js';
 import { createGrow } from './grow.js';
 import { createSpelling } from './spelling.js';
 import { createAsk } from './ask-spell.js';
+import { createReading } from './reading.js';
 import { fruitById } from './fruits.js';
 import { createFarm } from './farm.js';
 import { askPin, grownPinOk } from './pinpad.js';
@@ -142,6 +143,7 @@ async function refreshSummary() {
   if (!state.grow) state.grow = (await kvGet('grow')) || {}; // 🌱 memory verses, plans, picture-it (grow.js) // 🏋️ practice drills: gold shards per child (portal.js)
   if (!state.spelling) state.spelling = (await kvGet('spelling')) || {};   // 🔤 how each spelling word is going (js/spelling.js)
   if (!state.asked) state.asked = (await kvGet('asked')) || {};   // 🎤 words asked about (js/ask-spell.js)
+  if (!state.reading) state.reading = (await kvGet('reading')) || {};   // 📚 books a grown-up has checked off (js/reading.js)
   if (!state.farms) state.farms = (await kvGet('farms')) || {};
   if (!state.town) state.town = (await kvGet('town')) || { done: [], cur: null };   // 🏘️ the shared Town Square (js/town.js)
   await quick.growBonus(); // 🌱 fewer hard moments than the day before = bonus coins today
@@ -206,36 +208,95 @@ const ask = createAsk({
 // can do 5 more minutes and pick one extra farm or building visit, once a day. It skips the hour's wait and the after-lunch rule.
 // Spelling also opens again just for practice. Saved on the day: d.more = { acc, start, prize: 'farm' | 'rock', used }.
 const MORE_MS = 5 * 60000;
-const MORE_JOBS = { spelling: '🔤 More spelling', readparent: '📚 Read more' };
+const MORE_JOBS = { spelling: '🔤 More spelling', readparent: '📚 My reading' };
 const moreJob = (k) => listFor(k, 'morning').find((h) => MORE_JOBS[h.id]);
 // Is there still a visit to earn? Not at night (farm and building are closed), and not when a grown-up has hidden them.
 const prizeOpen = (id) => { const d = state.days[id], h = moreJob(kid(id)); return !!(h && d?.done[h.id]) && !d.more?.prize && !gamesOff(id) && defaultTab() !== 'night'; };
 const moreEarned = (id) => state.days[id]?.more?.acc >= MORE_MS;
-const moreBonus = (id, kind) => { const m = state.days[id]?.more; return m?.prize === kind && !m.used ? 1 : 0; };
+// 📚 Annabelle's reading (30 Dec 2026, Joel). It only counts once a grown-up has checked it off. After the 5-minute morning job, every
+// 5 more minutes, any time of day, pays coins (COINS.readMore) and an extra visit, until she has 6 game plays that day (visits.plays).
+// Saved on the day: d.won = { n: extra fives checked, pending: visits not chosen yet, farm, rock: chosen, usedFarm, usedRock }.
+const extraReads = (id) => (state.days[id].won ||= { n: 0, pending: 0, farm: 0, rock: 0, usedFarm: 0, usedRock: 0 });
+const visitToWin = (id) => {
+  const d = state.days[id], w = d?.won || {}, v = visitRules();
+  return !!d?.done.readparent && !gamesOff(id) && defaultTab() !== 'night' && v.farm + v.rock + (d.more?.prize ? 1 : 0) + (w.farm || 0) + (w.rock || 0) + (w.pending || 0) < v.plays;
+};
+const readClock = (id) => {
+  const d = state.days[id], job = !d?.done.readparent && defaultTab() === 'morning', waiting = !d?.done.readparent && d?.practice?.readparent?.ready;
+  const kind = job || waiting ? 'job' : 'more', p = kind === 'job' ? practiceOf(d, 'readparent') : d?.more;
+  return { kind, p, running: !!p?.start, ready: kind === 'job' ? !!p?.ready : p?.acc >= MORE_MS, win: `${COINS.readMore} coins${visitToWin(id) ? ' and an extra visit' : ''}`, key: kind === 'job' ? `${id}:readparent` : id, text: mmss(Math.min(MORE_MS, practiceMs(p))) };
+};
+const reading = createReading({
+  state, esc, kvSet, sheet, toast: (h) => toast(h), speakFor: (...a) => speakFor(...a), grownUp: (note) => grownUp(note),
+  picked: (id) => state.days[id]?.reading, keep: (id, v) => { state.days[id].reading = v; dayPut(state.days[id]); },
+  name: (id) => kid(id).name, now: () => clock.now(), clock: readClock, minutes: (id) => Math.floor(practiceMs(readClock(id).p) / 60000),
+  touch: () => { state.lastTouch = Date.now(); }, done: () => renderKid(),
+  run: async (id, on) => {
+    const c = readClock(id), d = state.days[id];
+    if (c.ready || c.running === on) return;
+    const p = c.kind === 'job' ? ((d.practice ||= {}).readparent ||= { acc: 0, start: null }) : (d.more ||= { acc: 0, start: null });
+    if (on) { p.start = Date.now(); unlockAudio(); } else { p.acc += Date.now() - p.start; p.start = null; }
+    await dayPut(d);
+    updateWakeLock();
+  },
+  // A grown-up said yes. The job counts from when the 5 minutes finished, so waiting for a grown-up never costs coins.
+  checked: async (id) => {
+    const c = readClock(id), d = state.days[id];
+    delete d.reading;
+    if (c.kind === 'job') {
+      const p = ((d.practice ||= {}).readparent ||= { acc: 0, start: null });
+      if (p.start) { p.acc += Date.now() - p.start; p.start = null; }
+      return completePractice(id, listFor(kid(id), 'morning').find((h) => h.id === 'readparent'), p.ready);
+    }
+    if (c.ready) {
+      const w = extraReads(id), visit = visitToWin(id), before = state.sum;
+      w.n++; if (visit) w.pending++;
+      d.more.acc = 0; d.more.start = null;   // the clock starts again for the next 5 minutes
+      await dayPut(d);
+      await refreshSummary();
+      renderKid();
+      coinNews(before, id);
+      return visit ? pickPrize(id) : undefined;
+    }
+    await dayPut(d);
+    toast('📚 Checked off. Lovely reading!');
+    renderKid();
+  },
+});
+const moreBonus = (id, kind) => { const m = state.days[id]?.more, w = state.days[id]?.won; return (m?.prize === kind && !m.used ? 1 : 0) + (w ? w[kind] - w[kind === 'farm' ? 'usedFarm' : 'usedRock'] : 0); };
+function spendBonus(id, kind) {
+  const d = state.days[id], m = d.more;
+  if (m?.prize === kind && !m.used) m.used = clock.now().toISOString();
+  else d.won[kind === 'farm' ? 'usedFarm' : 'usedRock']++;
+}
 async function openMore(id) {
-  const d = state.days[id], h = moreJob(kid(id)), prize = prizeOpen(id), reading = h?.id !== 'spelling';
-  if (!d || !h || (reading && !prize)) return;
+  const d = state.days[id], h = moreJob(kid(id)), prize = prizeOpen(id);
+  if (!d || !h) return;
   unlockAudio(); state.lastTouch = Date.now();
+  if (h.id === 'readparent') return d.won?.pending && defaultTab() !== 'night' ? pickPrize(id) : reading.open(id);
   if (prize && moreEarned(id)) return pickPrize(id);   // earned, not chosen yet
   if (prize) {
     const m = (d.more ||= { acc: 0, start: null });
-    if (reading && m.start) { m.acc += Date.now() - m.start; m.start = null; speakFor(id, 'Reading paused.'); }
-    else { m.start = Date.now(); if (reading) speakFor(id, 'Happy reading! 5 more minutes for an extra visit.'); }
+    m.start = Date.now();
   }
-  if (!reading) spelling.open(id, true);
+  spelling.open(id, true);
   if (prize) await dayPut(d);
   updateWakeLock();
-  if (reading) renderKid();
 }
-// The 5 more minutes are up. Spelling asks straight away; reading waits on her button, as someone else may be using the iPad.
+// The 5 more minutes are up. Spelling asks straight away; reading waits for a grown-up to check it off.
 function moreDone(id) {
   const m = state.days[id].more;
   m.acc = MORE_MS; m.start = null;
   dayPut(state.days[id]);
   updateWakeLock();
   if (spelling.isOpen()) return pickPrize(id);
-  speakFor(id, `${kid(id).name}, you earned an extra visit!`);
-  toast(`🌟 ${esc(kid(id).name)} earned an extra visit!`);
+  readDone(id);
+}
+// 📚 Her reading time is up: a grown-up checks it off next.
+function readDone(id) {
+  speakFor(id, `Great reading, ${kid(id).name}! Ask a grown-up to check it off.`);
+  toast(`📚 ${esc(kid(id).name)}: ask a grown-up to check off your reading`);
+  if (reading.isOpen()) { state.lastTouch = Date.now(); return reading.draw(); }
   if (!state.farmKid && !state.rockOpen && !state.prayer) renderKid();
 }
 function pickPrize(id) {
@@ -247,8 +308,10 @@ function pickPrize(id) {
     if (!kind) return;
     el.remove();
     state.lastTouch = Date.now();
-    if (kind !== 'later' && d.more && !d.more.prize) {
-      d.more.prize = kind;
+    const read = d.won?.pending > 0;
+    if (kind === 'later' && read) reading.open(id);   // she can keep reading and choose later
+    if (kind !== 'later' && (read || (d.more && !d.more.prize))) {
+      if (read) { d.won.pending--; d.won[kind]++; } else d.more.prize = kind;
       await dayPut(d);
       toast(kind === 'farm' ? '🐔 You have an extra farm visit!' : '🏗️ You have an extra building visit!');
     }
@@ -258,7 +321,12 @@ function pickPrize(id) {
 // The button for it: once the job is done. Spelling keeps it all afternoon and evening (the morning job tile is gone by then).
 function moreBtnHTML(k, d, r) {
   const h = moreJob(k), prize = prizeOpen(k.id), m = d.more;
-  if (!h || (r === 'morning' && !d.done[h.id]) || (r === 'night' && d.wentUp) || (h.id !== 'spelling' && !prize)) return '';
+  if (!h || (r === 'morning' && !d.done[h.id]) || (r === 'night' && d.wentUp)) return '';
+  if (h.id === 'readparent') {   // 📚 always there: she can read to somebody any time
+    const c = readClock(k.id), live = `<span data-${c.kind === 'job' ? 'practice' : 'more'}="${c.key}">${c.text}</span>`;
+    const note = d.won?.pending && r !== 'night' ? '🌟 pick your visit!' : c.ready ? '✋ ask a grown-up to check it' : c.running ? `⏱ ${live}` : m?.acc ? `⏸ ${live} of 5:00` : `5 min = ${c.win}`;
+    return `<button class="farm-open more-btn" data-action="more"><span>📚 My reading</span><small>${note}</small></button>`;
+  }
   const time = `<span data-more="${k.id}">${mmss(Math.min(MORE_MS, practiceMs(m)))}</span>`;
   const sub = !prize ? '' : moreEarned(k.id) ? '🌟 pick your visit!' : m?.start ? `⏱ ${time} · tap to pause` : m?.acc ? `⏸ ${time} of 5:00` : '5 min = extra visit';
   return `<button class="farm-open more-btn" data-action="more"><span>${MORE_JOBS[h.id]}</span>${sub ? `<small>${sub}</small>` : ''}</button>`;
@@ -347,10 +415,10 @@ async function rockVisit(id) {
     const d = state.days[id];
     if (state.rockOpen || rockLeft(id) <= 0) return;
     const extra = useBonus(rockVisits(id));
-    if (extra) d.more.used = clock.now().toISOString();
+    if (extra) spendBonus(id, 'rock');
     else { d.rockVisits = (d.rockVisits || 0) + 1; d.lastRockAt = clock.now().toISOString(); }
     await dayPut(d);
-    openRockNow(id, { visit: `${todayKey()}-${extra ? 'extra' : d.rockVisits}` });
+    openRockNow(id, { visit: `${todayKey()}-${extra ? `extra${d.won?.usedRock || ''}` : d.rockVisits}` });
   });
 }
 function openRockNow(id, opt = {}) {
@@ -437,8 +505,14 @@ const nowMs = () => clock.now().getTime();
 const visitRules = () => ({ ...DEFAULT_SETTINGS.visits, ...(state.settings?.visits || {}) });
 const sessionMs = () => visitRules().farmMin * 60000;   // farm time per visit
 // One set of rules for both kinds of visit. v: { max, left, last } (visits a day, visits left today, when the last one started).
-const farmVisits = (id) => { const f = farm.farmOf(id), max = visitRules().farm, today = f.visitDay === todayKey(); return { max, left: Math.max(0, max - (today ? f.visits || 0 : 0)), last: today ? f.lastVisitAt : null, bonus: moreBonus(id, 'farm') }; };
-const rockVisits = (id) => { const d = state.days[id], max = visitRules().rock; return { max, left: Math.max(0, max - (d?.rockVisits || 0)), last: d?.lastRockAt, bonus: moreBonus(id, 'rock') }; };
+// 🎮 No more than 6 game plays a day for each child, farm and building together, extra visits included (30 Dec 2026, Joel).
+const playsLeft = (id) => {
+  const f = farm.farmOf(id), d = state.days[id], w = d?.won || {};
+  return Math.max(0, visitRules().plays - (f.visitDay === todayKey() ? f.visits || 0 : 0) - (d?.rockVisits || 0) - (d?.more?.used ? 1 : 0) - (w.usedFarm || 0) - (w.usedRock || 0));
+};
+const capped = (id, v) => { const room = playsLeft(id), left = Math.min(v.left, room); return { ...v, left, bonus: Math.min(v.bonus, room - left) }; };
+const farmVisits = (id) => { const f = farm.farmOf(id), max = visitRules().farm, today = f.visitDay === todayKey(); return capped(id, { max, left: Math.max(0, max - (today ? f.visits || 0 : 0)), last: today ? f.lastVisitAt : null, bonus: moreBonus(id, 'farm') }); };
+const rockVisits = (id) => { const d = state.days[id], max = visitRules().rock; return capped(id, { max, left: Math.max(0, max - (d?.rockVisits || 0)), last: d?.lastRockAt, bonus: moreBonus(id, 'rock') }); };
 const lunchAt = () => { const l = new Date(clock.now()); l.setHours(VISIT_LUNCH[0], VISIT_LUNCH[1], 0, 0); return l; };
 // True when the next visit is the last one of the day and it is still before lunch. (A child with only one visit a day may use it any time.)
 const waitLunch = (v) => !v.bonus && v.max > 1 && v.left === 1 && clock.now() < lunchAt();
@@ -586,7 +660,7 @@ async function openFarm(id, { grown = false } = {}) {
   }
   if (!(await askKidCode(id))) return;
   if (useBonus(farmVisits(id))) {
-    state.days[id].more.used = clock.now().toISOString();
+    spendBonus(id, 'farm');
     await dayPut(state.days[id]);
   } else {
     const f = farm.farmOf(id);
@@ -1425,7 +1499,8 @@ function tick() {
   const away = (state.kidId || state.prayer || state.farmKid) && !document.querySelector('.fr-ov'); // not during Fruit time
   // The automatic trip home waits while the child is still tapping (e.g. feeding their animals).
   const autoHome = state.autoHomeAt && Date.now() > state.autoHomeAt && Date.now() - state.lastTouch > 4000 && !document.querySelector('.farm-ov, .sp-ov');
-  if (away && (idle || autoHome)) goHome();
+  const readingNow = reading.isOpen() && readClock(state.kidId)?.running;   // 📚 her screen stays while she reads (in Libby or a paper book)
+  if (away && (idle || autoHome) && !readingNow) goHome();
 }
 
 // ---------- actions ----------
@@ -1433,6 +1508,7 @@ function tick() {
 function goHome() {
   if (spelling.isOpen()) pauseSpelling(state.kidId);
   ask.close();
+  reading.close();
   document.querySelectorAll('.farm-ov').forEach((el) => el.remove());
   closeOverlay();
   state.kidId = null;
@@ -1750,11 +1826,11 @@ function practiceTileHTML(k, h, d, at, nudgeId) {
       <div class="tile done ${running ? 'practising' : ''}" role="button" data-action="habit" data-habit="${h.id}">
         <span class="tile-icon">${h.icon}</span>
         <span class="tile-name">${esc(h.name)}</span>
-        <span class="tile-sub">${running ? `⏱ ${live} · 🪙 +<span data-bonus="${k.id}:${h.id}">${bonus}</span>` : `✓ ${Math.floor(ms / 60000)} min${moreJob(k)?.id === h.id && (h.id === 'spelling' || prizeOpen(k.id)) ? ' · tap for more' : ''}${bonus ? ` · 🪙 +${bonus}` : ''}`}</span>
+        <span class="tile-sub">${running ? `⏱ ${live} · 🪙 +<span data-bonus="${k.id}:${h.id}">${bonus}</span>` : `✓ ${Math.floor(ms / 60000)} min${moreJob(k)?.id === h.id ? ' · tap for more' : ''}${bonus ? ` · 🪙 +${bonus}` : ''}`}</span>
         ${running ? `<button class="undo-chip" data-action="practice-stop" data-habit="${h.id}">⏹ Stop</button>` : ''}
       </div>`;
   }
-  const sub = running ? `⏱ ${live}` : p ? `⏸ ${live} · tap` : `⏱ ${h.minutes} min${h.bonusTo ? ` · up to ${h.bonusTo}` : ''} · tap`;
+  const sub = p?.ready ? '✋ Ask a grown-up to check' : running ? `⏱ ${live}` : p ? `⏸ ${live} · tap` : `⏱ ${h.minutes} min${h.bonusTo ? ` · up to ${h.bonusTo}` : ''} · tap`;
   return `
     <div class="tile ${running ? 'running' : ''} ${nudgeId === h.id ? 'nudge' : ''}" role="button" data-action="habit" data-habit="${h.id}">
       <span class="tile-icon">${h.icon}</span>
@@ -1768,6 +1844,7 @@ async function togglePractice(id, h) {
   const d = state.days[id];
   if (!d) return;
   if (defaultTab() !== 'morning') return toast(`${h.icon} ${h.name} is a morning job.`);
+  if (h.id === 'readparent') { state.lastTouch = Date.now(); unlockAudio(); return reading.open(id); }   // 📚 opens the reading screen
   const p = ((d.practice ||= {})[h.id] ||= { acc: 0, start: null });
   if (h.id === 'spelling') {   // 🔤 opens the practice screen
     p.start = Date.now(); unlockAudio(); state.lastTouch = Date.now();
@@ -1822,6 +1899,12 @@ function checkPractice() {
       if (practiceBusy.has(key)) continue;
       if (!d.done[hid] && ms >= h.minutes * 60000) {
         practiceBusy.add(key);
+        if (hid === 'readparent') {   // 📚 waits for a grown-up (js/reading.js)
+          p.ready = new Date(clock.now().getTime() - (ms - h.minutes * 60000)).toISOString();
+          p.acc = h.minutes * 60000; p.start = null;
+          dayPut(d).then(() => { updateWakeLock(); readDone(k.id); }).finally(() => practiceBusy.delete(key));
+          continue;
+        }
         if (!h.bonusTo) { p.acc = h.minutes * 60000; p.start = null; }
         completePractice(k.id, h).finally(() => practiceBusy.delete(key));
       } else if (d.done[hid] && ms >= capMs(h)) {
@@ -1833,10 +1916,9 @@ function checkPractice() {
 }
 
 // Tick a practice job as a morning job, even if the board has moved on from the morning.
-async function completePractice(id, h) {
+async function completePractice(id, h, at = clock.now().toISOString()) {
   const d = state.days[id];
   if (d.done[h.id]) return;
-  const at = clock.now().toISOString();
   d.done[h.id] = at;
   d.log.push({ t: at, routine: 'morning', habit: h.id, action: 'done' });
   await dayPut(d);
@@ -2175,7 +2257,7 @@ document.addEventListener('click', async (e) => {
     }
     case 'habit': {
       const h = listFor(kid(), state.tab).find((x) => x.id === el.dataset.habit);
-      if (mapFor(state.day, state.tab)[h.id] && moreJob(kid())?.id === h.id && (h.id === 'spelling' || prizeOpen(kid().id))) return openMore(kid().id);   // done: more practice
+      if (mapFor(state.day, state.tab)[h.id] && moreJob(kid())?.id === h.id) return openMore(kid().id);   // done: more practice
       if (mapFor(state.day, state.tab)[h.id]) return speak(`${h.name} is already done. Nice!`);
       if (h.type === 'timer') return openPrayer();
       if (h.type === 'practice') return togglePractice(kid().id, h);

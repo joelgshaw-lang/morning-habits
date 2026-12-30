@@ -60,6 +60,7 @@ line('Reading paused.', 'Happy reading! 5 more minutes for an extra visit.', '30
   'Make a secret code with 4 numbers.', 'Your last farm visit is after lunch.', 'Prayer time. Tap start when you are ready.', 'Thank you for helping!', 'Off you go!', 'You finished everything. Amazing!',
   "When you're ready for bed, tap Going up!", 'Family win! New family record!', 'Faster than last time!', 'Everyone finished their night jobs!', 'Great practice!', 'Well done!', 'Did you finish it?',
   'Keep talking to God any time!', PRAISE, range(2, 9).map((n) => `You have ${n} more farm visits today.`));
+line('Pick your book, and who you are reading to. Then open your books.', 'Ask a grown-up to check it off.', 'Tap the book you are reading first.', 'Tap who you are reading to first.', K((k) => `Great reading, ${k}!`));
 line(K((k) => [`${k}, you earned an extra visit!`, `Finish your jobs first, ${k}, then you can build.`, `That's your building visits for today, ${k}. Build again tomorrow!`,
   `Your last building visit is after lunch, ${k}.`, `Farm time's up, ${k}!`, `Hi ${k}!`, `Finish your jobs first, ${k}, then your farm opens.`, `That's your farm visits for today, ${k}.`,
   `Your last farm visit is after lunch, ${k}.`, `${k}'s farm!`, `${k}, which job did you do?`, `Ten prayers today, ${k}.`, `What did you pray, ${k}?`, `Goodnight, ${k}!`, `Go ${k}!`,
