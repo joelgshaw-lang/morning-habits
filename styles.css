@@ -1548,7 +1548,14 @@ button.w2-it { pointer-events: auto; cursor: pointer; }
 .rd-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; max-width: 900px; }
 .rd-chip { min-height: 54px; padding: 8px 20px; border: 0; border-radius: 27px; background: rgba(255, 255, 255, 0.16); color: #fff; font: inherit; font-size: 21px; font-weight: 800; }
 .rd-chip.on { background: #ffe066; color: #1b1d45; }
-.rd-screen a.btn { text-decoration: none; }
+.rd-shelf { display: flex; flex-wrap: wrap; justify-content: center; gap: 16px; }
+.rd-cover { width: 210px; padding: 10px; border: 0; border-radius: 22px; background: #ffd84d; color: #1b1d45; font: inherit; font-size: 20px; font-weight: 800; line-height: 1.15; }
+.rd-cover img { display: block; width: 100%; aspect-ratio: 5 / 4; margin-bottom: 8px; border-radius: 14px; background: #bfe6e2; }
+.rd-cover.on { outline: 5px solid #bbf7d0; }
+.rd-page { position: fixed; inset: 0; z-index: 45; display: flex; flex-direction: column; background: #22304a; }
+.rd-page header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: calc(6px + env(safe-area-inset-top)) 16px 6px; color: #fff; font-size: 20px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.rd-page header .btn { background: #fff; color: #22304a; min-height: 48px; padding: 0 20px; font-size: 19px; }
+.rd-page iframe { flex: 1; width: 100%; min-height: 0; border: 0; background: #fff; }
 .rd-check { background: rgba(255, 255, 255, 0.14); color: #fff; box-shadow: none; }
 .rd-check.ready { background: #bbf7d0; color: #14532d; }
 .rd-screen .rd-past { font-size: 18px; }

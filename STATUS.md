@@ -1,5 +1,14 @@
 # Morning Habits app: status
 
+Updated 30 Dec 2026 (app v108, pushed 30 Dec after Joel's "Yes, go live"; Joel to check on the iPad).
+
+### 📖 Our own books, right in the app (30 Dec 2026, v108)
+- **What (Joel):** books must open in the app, not in Libby. My reading now has a shelf: tap a cover and the book opens full screen, with the clock along the top. No Libby button (library books are locked to Libby). Paper books still count: type the name, then Start reading.
+- **Clock:** runs while a book is open, pauses when it is closed. After 5 minutes the book stays open so she can finish her page.
+- **Books so far:** Josie Plum and the Big Blue Pot. Kept in `books/`; the originals are in `Family and Personal/Annabelle's Books/`.
+- **To add a book:** a folder in `books/` (index.html, cover.svg, audio/), a line in `BOOKS` in js/reading.js, its files in `ART` in sw.js, and a new version.
+- **Tested** in Chrome's and Safari's engines, both ways up, with sound and offline. **Not tried:** the real iPad.
+
 Updated 30 Dec 2026 (app v107, pushed 30 Dec after Joel's "Yes, go live"; Joel to check on the iPad).
 
 ### ⭐ More job stars (30 Dec 2026, v107)

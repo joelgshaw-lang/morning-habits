@@ -228,7 +228,7 @@ const readClock = (id) => {
   return { kind, p, running: !!p?.start, ready: kind === 'job' ? !!p?.ready : p?.acc >= MORE_MS, win: `${COINS.readMore} coins${visitToWin(id) ? `, ⭐ ${STARS.readMore} and an extra visit` : ` and ⭐ ${STARS.readMore}`}`, key: kind === 'job' ? `${id}:readparent` : id, text: mmss(Math.min(MORE_MS, practiceMs(p))) };
 };
 const reading = createReading({
-  state, esc, kvSet, sheet, toast: (h) => toast(h), speakFor: (...a) => speakFor(...a), grownUp: (note) => grownUp(note),
+  state, esc, kvSet, sheet, hush, toast: (h) => toast(h), speakFor: (...a) => speakFor(...a), grownUp: (note) => grownUp(note),
   picked: (id) => state.days[id]?.reading, keep: (id, v) => { state.days[id].reading = v; dayPut(state.days[id]); },
   name: (id) => kid(id).name, now: () => clock.now(), clock: readClock, minutes: (id) => Math.floor(practiceMs(readClock(id).p) / 60000),
   touch: () => { state.lastTouch = Date.now(); }, done: () => renderKid(),
@@ -1501,7 +1501,8 @@ function tick() {
   const away = (state.kidId || state.prayer || state.farmKid) && !document.querySelector('.fr-ov'); // not during Fruit time
   // The automatic trip home waits while the child is still tapping (e.g. feeding their animals).
   const autoHome = state.autoHomeAt && Date.now() > state.autoHomeAt && Date.now() - state.lastTouch > 4000 && !document.querySelector('.farm-ov, .sp-ov');
-  const readingNow = reading.isOpen() && readClock(state.kidId)?.running;   // 📚 her screen stays while she reads (in Libby or a paper book)
+  // 📚 Her screen stays while she reads. After the 5 minutes a book stays open too, until nobody has turned a page for 10 minutes.
+  const readingNow = reading.isOpen() && (readClock(state.kidId)?.running || (reading.inBook() && Date.now() - state.lastTouch < 10 * IDLE_MS));
   if (away && (idle || autoHome) && !readingNow) goHome();
 }
 

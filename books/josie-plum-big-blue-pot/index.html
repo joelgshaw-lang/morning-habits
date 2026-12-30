@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en-AU"><head><meta charset="utf-8"><title>Josie Plum and the Big Blue Pot</title>
+<meta name="claude:search" content="A short illustrated chapter book for early readers, about eight years old. Josie Plum breaks a neighbour's pot, hides it, then prays, owns up and is forgiven. Four chapters on twelve picture pages, turned by swiping, with a Read to me button on every page and questions at the end. Bright ink drawings in teal, mango and lemon.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Andika:wght@400;700&family=Grandstander:wght@700;800&display=swap">
+<style>
+:root{color-scheme:light;--ink:#22304a;--teal:#0f7b7b;--sea:#bfe6e2;--lemon:#ffd84d}
+*{box-sizing:border-box;min-width:0}html,body{height:100%;margin:0}
+body{background:#fff;color:var(--ink);font:28px/1.42 Andika,"Comic Sans MS",sans-serif;display:flex;flex-direction:column;overflow:hidden}
+main{flex:1;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;min-height:0}main::-webkit-scrollbar{display:none}
+section{flex:0 0 100%;scroll-snap-align:start;scroll-snap-stop:always;display:grid;grid-template-columns:1fr 1fr;height:100%;overflow:hidden}
+.pic{overflow:hidden;background:var(--sea)}.pic svg{width:100%;height:100%;display:block}
+.txt{overflow-y:auto;padding:clamp(18px,4vmin,48px);display:flex;flex-direction:column}.txt>div{margin:auto 0;}
+h1,h2,.big{font-family:Grandstander,"Comic Sans MS",sans-serif;line-height:1.05;margin:0}
+h1{font-size:clamp(38px,7.2vmin,76px)}h2{font-size:1.45em;color:var(--teal);margin-bottom:.6em}
+p{margin:0 0 .6em}.big{font-size:2.5em;font-weight:800;margin:.1em 0 .3em}
+.cover{background:var(--lemon)}.cover .pic{background:var(--sea)}.cover p{font-size:1.1em}
+.end{background:var(--sea)}.end li{margin-bottom:.6em}.end ol{padding-left:1.3em;margin:0 0 1em}
+nav{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 16px;background:var(--ink);color:#fff}
+button{font:700 19px/1 Grandstander,"Comic Sans MS",sans-serif;min-height:52px;padding:0 22px;border:0;border-radius:26px;background:#fff;color:var(--ink)}
+button#say{background:var(--lemon)}button:disabled{opacity:.35}button:focus-visible{outline:4px solid #ff9f2e;outline-offset:2px}
+#no{font-size:17px;min-width:4.5em;text-align:center}
+.pic{background:none;display:grid;place-items:center;padding:16px}.pic svg{height:auto;width:auto;max-width:100%;max-height:100%;aspect-ratio:5/4;border-radius:22px;background:var(--sea)}
+.cover .pic,.end .pic{background:none}
+@media(min-aspect-ratio:1/1){section{grid-template-columns:43% 57%}.pic{padding-right:0}.pic svg{width:100%}}
+@media(max-aspect-ratio:1/1){section{grid-template-columns:none;grid-template-rows:minmax(0,38%) minmax(0,1fr)}.pic{padding-bottom:0}.pic svg{height:100%}.txt{padding-block:12px}.txt>div{margin:0 auto;width:100%}}
+@media(max-width:560px){button{padding:0 13px;font-size:16px}#no{min-width:0;font-size:15px}}
+</style></head><body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="wob" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".018" numOctaves="2" seed="4"/><feDisplacementMap in="SourceGraphic" scale="7"/></filter></svg>
+<main id="book" tabindex="-1"></main>
+<nav aria-label="Pages"><button id="back">‹ Back</button><button id="say">Read to me</button><span id="no" role="status"></span><button id="next">Next ›</button></nav>
+<script src="story.js"></script><script src="art.js"></script>
+<script>{
+const $=i=>document.getElementById(i),book=$('book'),P=a=>(a||[]).map(t=>`<p>${t}</p>`).join('');
+const page=(cls,art,html)=>`<section class="${cls}"><div class="pic">${scene(art)}</div><div class="txt"><div>${html}</div></div></section>`;
+book.innerHTML=page('cover',COVER,'<h1>Josie Plum and the Big Blue Pot</h1><p style="margin-top:1em">A story in four short chapters, to read to somebody you love.</p>')
+ +STORY.map((s,i)=>page('',ART[i],(s.c?`<h2>${s.c}</h2>`:'')+P(s.t)+(s.big?`<p class="big">${s.big}</p>`:'')+P(s.t2))).join('')
+ +page('end',COVER,'<h2>Talk about it</h2><ol><li>Why did Josie have a stone in her tummy?</li><li>What did she do that was brave?</li><li>Is there anyone you need to say sorry to, or forgive?</li></ol><p>The Bible promises that when we tell God our sins, He forgives us. You can find it in 1 John 1:9.</p>');
+const n=STORY.length+2,snd=new Audio(),clips={};let cur=0;
+// Fetched ahead and played from memory, so it also works offline inside the family app.
+const clip=i=>clips[i]||=fetch(`audio/p${i}.mp3`).then(r=>{if(!r.ok)throw 0;return r.blob()}).then(b=>clips[i]=URL.createObjectURL(b)).catch(()=>{clips[i]=null});
+const show=()=>{$('back').disabled=!cur;$('next').disabled=cur===n-1;$('no').textContent=!cur?'Cover':cur===n-1?'The end':`${cur} of ${n-2}`;clip(cur);try{localStorage.setItem('josie1',cur)}catch{}};
+const hush=()=>{snd.pause();$('say').textContent='Read to me'};
+const go=(i,b='smooth')=>{i=Math.max(0,Math.min(n-1,i));book.scrollTo({left:i*book.clientWidth,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':b})};
+book.addEventListener('scroll',()=>{const i=Math.round(book.scrollLeft/book.clientWidth);if(i!==cur){cur=i;hush();show()}});
+$('back').onclick=()=>go(cur-1);$('next').onclick=()=>go(cur+1);
+addEventListener('keydown',e=>{if(e.key==='ArrowRight')go(cur+1);if(e.key==='ArrowLeft')go(cur-1)});
+const phone=()=>{const u=new SpeechSynthesisUtterance(book.children[cur].querySelector('.txt').innerText);u.rate=.9;speechSynthesis?.speak(u)};
+$('say').onclick=()=>{if(!snd.paused)return hush();const i=cur,play=u=>{if(!u)return hush(),phone();snd.src=u;snd.play().catch(()=>{hush();phone()})};$('say').textContent='Stop';typeof clips[i]==='string'?play(clips[i]):clip(i).then(u=>{if(i===cur&&$('say').textContent==='Stop')play(u)})};
+snd.onended=hush;
+// The words are as big as they can be with every page still fitting on this screen.
+const fit=()=>{const all=[...document.querySelectorAll('.txt')];for(let z=48;z>=22;z--){document.body.style.fontSize=z+'px';if(all.every(e=>e.scrollHeight<=e.clientHeight+1))break}};
+new ResizeObserver(()=>{fit();go(cur,'auto')}).observe(book);document.fonts?.ready.then(fit);
+let s=0;try{s=+localStorage.getItem('josie1')||0}catch{}cur=s<n-1?s:0;show();requestAnimationFrame(()=>go(cur,'auto'));
+}</script></body></html>
