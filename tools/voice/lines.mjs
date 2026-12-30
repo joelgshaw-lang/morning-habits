@@ -134,6 +134,8 @@ line('Tap one.', 'Which animal will go to a happy new farm?', 'Which one do you 
   'Crack! A fluffy baby turkey! Feed it and it grows into a turkey.', 'You built the big beautiful farmhouse! Your dream farm is complete!', 'Your fence is wobbly. Fix your fence!', 'Your fence is broken! Fix it before the fox comes.', 'Giddy up!', 'Neigh! Your pony loves you!', 'Off we go, around the farm!', 'Back to your farm!',
   'Fix it first.', 'Pick your crops first.', ['lamb', 'piglet', 'calf'].map((b) => `Welcome, little ${b}!`));
 piece('Sold for', 'and you get', 'It cost', 'It costs', 'You only get', 'back', 'You need', 'costs', 'You sold your', 'more');
+line(range(0, 10).map((n) => K((k) => `${n} coin${s1(n)} for ${k}!`)));   // Grown-ups: a checked job, or coins given by hand
+line('And 3 job stars!', K((k) => [`1 job star for ${k}!`, `3 job stars for ${k}!`, `5 job stars for ${k}!`]));
 for (const n of range(1, 100)) piece(`${n} job star${s1(n)}`, `${n} more job star${s1(n)}`);
 for (const n of range(1, 9)) piece(`${n}00 job stars`, `${n}00 more job stars`, `${n}00 more coins`);
 piece([1000, 1200, 1500, 2000, 2500, 3000, 6000].map((n) => `${n} coins`), 'do some jobs');

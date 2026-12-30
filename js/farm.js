@@ -1647,7 +1647,7 @@ export function createFarm(ctx) {
     const coins = balance(k.id);
     return `
       <div class="shop-head"><h2>🛒 Farm shop</h2><span class="farm-coins">🪙 <b>${coins}</b> <span class="farm-stars">⭐ ${starsLeft(k.id)}</span></span><button class="farm-btn small" data-close>Close</button></div>
-      <p class="star-note">⭐ Job stars come from doing your jobs (1 star for each job). Big things need stars too!</p>
+      <p class="star-note">⭐ Job stars come from doing your jobs (1 star for each job, 3 for an extra job). Big things need stars too!</p>
       <div class="shop-list">
         ${SHOP.map((it) => {
           if (it.painted && !painted()) return '';
@@ -1734,7 +1734,7 @@ export function createFarm(ctx) {
     }
     if (cost.stars && starsLeft(k.id) < cost.stars) {
       ctx.speak(`You need ${cost.stars - starsLeft(k.id)} more job stars. Every job you do gives you a star!`, true);
-      return ctx.toast(`⭐ You need ${cost.stars - starsLeft(k.id)} more job stars for the ${esc(it.name.toLowerCase())}. Every job = 1 star.`);
+      return ctx.toast(`⭐ You need ${cost.stars - starsLeft(k.id)} more job stars for the ${esc(it.name.toLowerCase())}. Every job = 1 star, extra jobs = 3.`);
     }
     if (it.building && f.built[id] && !cost.invite) return;
     if (it.egg && !missingOf(f, it.egg).length) return; // everyone from this egg already hatched

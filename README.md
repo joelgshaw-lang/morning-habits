@@ -119,7 +119,7 @@ Plans and reviews: `docs/review-round3.md` (latest review and what's next), `doc
 
 - **🏗️ Build more (28 Dec 2026, v98):** the child's own Build on the Rock visits on the board: two a day, 3 minutes each, with the farm's rules (jobs done, own code, an hour apart, last one after lunch). The 1-minute morning building uses no visit.
 - **🏷️ Sell a building (28 Dec 2026, v98):** farm shop. Pays back 20% of the coins, no stars; "are you sure?", hold to sell, 10 seconds to bring it back. Farm stages never go down.
-- **⭐ Job stars:** 1 for every job done. Big farm things cost coins *and* stars, so selling alone can't buy them.
+- **⭐ Job stars:** 1 for every usual job done, 3 for an extra job, 1 for every 5 extra minutes of reading a grown-up checks off. Grown-ups can give stars on the child's Grown-ups page. Big farm things cost coins *and* stars, so selling alone can't buy them.
 - **Animals work when you work:** the farm only makes eggs, wool, milk, apples and honey on days a routine (or 2 extra jobs) is done.
 
 ## Grown-ups: coins

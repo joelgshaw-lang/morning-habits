@@ -47,7 +47,7 @@ Extra chore prices: line up the shoes 1 · wipe the table, water plants, pack aw
 As the farm grows, selling eggs, wool, milk, apples and honey can bring in as many coins as the jobs. Two rules keep the jobs essential (Joel's choice, 18 Oct 2026):
 
 - **Your animals work as hard as you do.** Animals only lay, grow wool, give milk, and the garden, orchard and bees only produce, on days the child finished a routine (all morning jobs, or all after-dinner jobs) or did at least 2 extra jobs. On other days the animals eat and babies grow, but nothing is made ("😴 Your animals are resting today").
-- **⭐ Job stars.** Every job done gives 1 star (morning, after-dinner, bedtime and confirmed extra jobs). Stars never come from selling. Big things cost stars as well as coins, about 1 star per 10 coins:
+- **⭐ Job stars.** Every usual job done gives 1 star (morning, after-dinner, bedtime), a confirmed extra job gives 3, and 5 extra minutes of reading gives 1 (since 30 Dec 2026). Grown-ups can also give stars. Stars never come from selling. Big things cost stars as well as coins, about 1 star per 10 coins:
 
 | Item | Stars | | Item | Stars |
 |---|---|---|---|---|

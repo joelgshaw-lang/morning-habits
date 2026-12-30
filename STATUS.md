@@ -1,5 +1,15 @@
 # Morning Habits app: status
 
+Updated 30 Dec 2026 (app v107, pushed 30 Dec after Joel's "Yes, go live"; Joel to check on the iPad).
+
+### ⭐ More job stars (30 Dec 2026, v107)
+- **What (Joel):** an extra job now gives 3 job stars (3 times a usual job, which stays 1). Every 5 extra minutes of reading a grown-up checks off gives 1 (Claude's pick for "reasonable"), on top of the 2 coins. Grown-ups can give job stars.
+- **Giving stars:** 👨‍👩‍👧 Grown-ups (PIN) → the child → "⭐ Give job stars": +1, +3, +5, and −1 to fix a wrong tap. The child's star total shows beside their coins there.
+- **Past days don't change:** `plan.extraStars` is saved with each day; older days keep 1 star for an extra job. All of today counts at the new rate.
+- **Code:** `STARS`, `dayStars` in js/family.js; `adjustStars` in js/portal.js; kv `starAdjust` (so it is in the online backup).
+- **Voice:** new lines recorded in Heart, plus "4 coins for Judah" style lines that had been missing.
+- **Tested** on localhost with pretend data. **Not tried:** the real iPad.
+
 Updated 30 Dec 2026 (app v106, pushed 30 Dec after Joel's "Yes, go live"; Joel to check on the iPad).
 
 ### 📚 My reading (30 Dec 2026, v106)

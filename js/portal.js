@@ -1,6 +1,7 @@
 import { DEFAULT_SETTINGS, GROWN_MINUTES, GROWN_PIN } from './config.js';
 import { askPin, grownPinOk, setGrownPin, grownPinChanged } from './pinpad.js';
 import { voiceSettings, saveVoiceSettings, englishVoices, sayAloud, onVoicesReady } from './voice.js';
+import { STARS } from './family.js';
 import { fruitPortalHTML } from './fruit.js';
 import { saveBackupFile, readBackupFile, restoreBackup, lastBackup, saveOnline, lastOnline, onlineWaiting, startFresh, listOnline, getOnline } from './backup.js';
 
@@ -152,7 +153,7 @@ export function createPortal(ctx) {
   function kidView() {
     const k = ctx.kid(kidId);
     return `<div class="gk-head" style="--kid:${k.color}"><span class="gk-av">${k.avatar}</span><b>${esc(k.name)}</b>
-        <span class="gk-coins">🪙 <span class="coin-num" data-coins-of="${k.id}">${ctx.coinsOf(k.id)}</span></span>
+        <span class="gk-coins">🪙 <span class="coin-num" data-coins-of="${k.id}">${ctx.coinsOf(k.id)}</span> ⭐ ${ctx.starsOf(k.id)}</span>
         <button class="farm-btn gk-farm" data-open-farm="${k.id}">🐔 Open farm</button>
         <button class="farm-btn gk-farm gk-rock" data-open-rock="${k.id}">🏰 Open building</button></div>
       ${rebuildHTML(k)}
@@ -200,7 +201,7 @@ export function createPortal(ctx) {
     const claims = state.days[k.id]?.claims || {};
     const pending = ctx.listFor(k, 'extras').filter((h) => claims[h.id]);
     return pending.length ? `<h3>${short ? 'Says they did' : `${esc(k.name)} says they did these`}</h3>
-        ${pending.map((h) => `<div class="claim-row"><span>${h.icon}</span><b>${esc(h.name)}</b><small>🪙 ${h.coins || 2}</small>
+        ${pending.map((h) => `<div class="claim-row"><span>${h.icon}</span><b>${esc(h.name)}</b><small>🪙 ${h.coins || 2} ⭐ ${STARS.extraJob}</small>
           <button class="farm-btn small ok" data-confirm="${h.id}" data-for="${k.id}">✓ Yes</button><button class="farm-btn small" data-reject="${h.id}" data-for="${k.id}">✕ No</button></div>`).join('')}` : '';
   }
 
@@ -210,7 +211,7 @@ export function createPortal(ctx) {
     return `<h3>✅ Tick a job ${esc(k.name)} did</h3>
       <div class="grown-jobs" style="--kid:${k.color}">
         ${list.map((h) => `<button class="grown-job ${d?.extras[h.id] ? 'done' : ''}" data-job="${h.id}">
-          <span class="gj-icon">${h.icon}</span><span>${esc(h.name)}</span><small>${d?.extras[h.id] ? '✓ Done · tap to undo' : `🪙 ${h.coins || 2}`}</small></button>`).join('')}
+          <span class="gj-icon">${h.icon}</span><span>${esc(h.name)}</span><small>${d?.extras[h.id] ? '✓ Done · tap to undo' : `🪙 ${h.coins || 2} ⭐ ${STARS.extraJob}`}</small></button>`).join('')}
       </div>`;
   }
 
@@ -221,11 +222,27 @@ export function createPortal(ctx) {
       <div class="coin-adjust" style="--kid:${k.color}">
         <div class="ca-btns">${[-10, -5, -1].map((n) => `<button class="ca minus" data-adj="${n}">− ${-n}</button>`).join('')}${[1, 5, 10].map((n) => `<button class="ca plus" data-adj="${n}">+ ${n}</button>`).join('')}</div>
       </div>
+      <h3>⭐ Give job stars</h3>
+      <div class="coin-adjust" style="--kid:${k.color}">
+        <div class="ca-btns"><button class="ca minus" data-star="-1">− ⭐ 1</button>${[1, 3, 5].map((n) => `<button class="ca plus" data-star="${n}">+ ⭐ ${n}</button>`).join('')}</div>
+      </div>
       ${askedHTML(k)}`;
   }
+  // ⭐ Job stars given by hand (30 Dec 2026, Joel). −1 is there to fix a wrong tap. Kept as a list in kv 'starAdjust'.
+  async function adjustStars(n) {
+    const k = ctx.kid(kidId);
+    if (n < 0 && ctx.starsOf(kidId) < -n) return ctx.toast(`${esc(k.name)} has no job stars to take away.`);
+    state.starAdjust = [...(state.starAdjust || []), { kidId, n, why: n > 0 ? '⭐ Given by a grown-up' : '↩️ Taken off', t: ctx.clock.now().toISOString() }];
+    await ctx.kvSet('starAdjust', state.starAdjust);
+    draw();
+    const words = `${Math.abs(n)} job star${Math.abs(n) === 1 ? '' : 's'}`;
+    ctx.toast(n > 0 ? `⭐ ${words} for ${esc(k.name)}!` : `➖ Took away ⭐ ${words} from ${esc(k.name)}.`);
+    if (n > 0) ctx.speak(`${words} for ${k.name}!`, true);
+  }
   function recentHTML(k) {
-    const mine = (state.coinAdjust || []).filter((a) => a.kidId === k.id).slice(-3).reverse();
-    return `${mine.length ? `<h3>Recent coin changes</h3>${mine.map((a) => `<div class="claim-row"><span>${a.n > 0 ? '➕' : '➖'}</span><b>${a.n > 0 ? '+' : '−'}🪙 ${Math.abs(a.n)}</b><small>${esc(a.why)} · ${new Date(a.t).toLocaleDateString('en-AU', { weekday: 'short', day: 'numeric', month: 'short' })}</small></div>`).join('')}` : ''}`;
+    const mine = [...(state.coinAdjust || []), ...(state.starAdjust || []).map((a) => ({ ...a, star: true }))].filter((a) => a.kidId === k.id)
+      .sort((a, b) => (a.t < b.t ? -1 : 1)).slice(-3).reverse();
+    return `${mine.length ? `<h3>Recent coin and star changes</h3>${mine.map((a) => `<div class="claim-row"><span>${a.n > 0 ? '➕' : '➖'}</span><b>${a.n > 0 ? '+' : '−'}${a.star ? '⭐' : '🪙'} ${Math.abs(a.n)}</b><small>${esc(a.why)} · ${new Date(a.t).toLocaleDateString('en-AU', { weekday: 'short', day: 'numeric', month: 'short' })}</small></div>`).join('')}` : ''}`;
   }
   // 🔔 Today's asks for this child (only shown here, never on the family board).
   function askedHTML(k) {
@@ -452,7 +469,7 @@ export function createPortal(ctx) {
     // In the portal: the child's chip. On the board: the child's coins show for a few seconds while they fly in.
     const target = el ? el.querySelector(`[data-coins-of="${id}"]`) : ctx.coinTarget(id);
     if (gained > 0) ctx.flyCoins(gained, fromRect, target, before);
-    ctx.speak(`${h.name}! ${gained} coins for ${k.name}. Thank you for helping!`, true);
+    ctx.speak(`${h.name}! ${gained} coins for ${k.name}. And ${STARS.extraJob} job stars! Thank you for helping!`, true);
   }
 
   async function toggleJob(jobId, rect) {
@@ -599,6 +616,7 @@ export function createPortal(ctx) {
     if (ds.kid) { kidId = ds.kid; if (view === 'home') view = 'kid'; return draw(); }
     if (ds.icon && t.closest('.icon-pick')) { t.parentElement.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b === t)); return; }
     if (ds.confirm) return confirmClaim(ds.for || kidId, ds.confirm, t.getBoundingClientRect());
+    if (ds.star) return adjustStars(Number(ds.star));
     if (ds.adj) return adjustCoins(Number(ds.adj), t.getBoundingClientRect());
     if (ds.reject) {
       const id = ds.for || kidId;

@@ -27,6 +27,8 @@ export const COINS = {
 // Extra chores are priced by effort in config.js (1 to 5 coins each). A grown-up ticks them,
 // up to this many coins a day.
 export const EXTRAS_DAY_CAP = 20;
+// ⭐ Job stars (30 Dec 2026, Joel): a usual job is 1, an extra job is 3 times that, and every 5 extra minutes of reading checked off is 1.
+export const STARS = { extraJob: 3, readMore: 1 };
 
 // Which set of rules a day follows. Saved on each day's plan, so days from before these rules
 // (16 Nov 2026) keep the coins they earned at the time, and nobody's coins drop below what they've spent.
@@ -87,6 +89,7 @@ export function planFor(settings, kid) {
     house: houseJobsFor(settings, kid).map((h) => ({ id: h.id, coins: h.coins || 2 })),
     bedtime: kid.nightHabits.map((h) => ({ id: h.id })),
     extras: Object.fromEntries(settings.extraChores.map((c) => [c.id, c.coins || 2])),
+    extraStars: STARS.extraJob,   // saved with the day, so days before 30 Dec 2026 keep 1 star for an extra job
     startBy: settings.startBy || '07:15',
     ...((settings.noStart || []).includes(kid.id) ? { noStart: true } : {}),   // (28 Dec 2026) saved with the day, so past days never change
     rules: RULES_VERSION,
@@ -257,14 +260,15 @@ function oldDayCoins(settings, kid, day, fam) {
   return items;
 }
 
-// ⭐ Job stars: one for every job done that day (morning, after-dinner, bedtime, confirmed extras).
-// Stars only come from chores, never from selling, and big farm things cost stars as well as coins.
+// ⭐ Job stars: one for every usual job done that day (morning, after-dinner, bedtime), 3 for a confirmed extra job, 1 for 5 extra minutes of reading.
+// Grown-ups can also give stars by hand (kv 'starAdjust', added in app.js). Stars never come from selling, and big farm things cost stars as well as coins.
 function dayStars(settings, kid, day) {
   if (!day) return 0;
   const plan = planOf(settings, kid, day);
   return plan.habits.filter((h) => day.done?.[h.id]).length
     + [...plan.house, ...plan.bedtime].filter((h) => day.nightDone?.[h.id]).length
-    + Object.keys(day.extras || {}).length;
+    + Object.keys(day.extras || {}).length * (day.plan?.extraStars || 1)
+    + (day.won?.n || 0) * STARS.readMore;
 }
 
 const dayComplete = (settings, kid, day) => {

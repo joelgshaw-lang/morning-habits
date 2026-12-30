@@ -1,7 +1,7 @@
 import { openDB, kvGet, kvSet, dayGet, dayPut, dayDelete, dayAll } from './db.js';
 import * as clock from './clock.js';
 import { DEFAULT_SETTINGS, NEW_JOBS, GROWN_PIN, BREATHS_PER_DAY, BREATH_MS } from './config.js';
-import { summarize, startOffer, startCoins, fmtMinutes, nightFinishedAt, morningStart, houseJobsFor, planFor, COINS, EXTRAS_DAY_CAP, startByMs, bedtimeBonus, practiceMs } from './family.js';
+import { summarize, startOffer, startCoins, fmtMinutes, nightFinishedAt, morningStart, houseJobsFor, planFor, COINS, STARS, EXTRAS_DAY_CAP, startByMs, bedtimeBonus, practiceMs } from './family.js';
 import { createPortal } from './portal.js';
 import { markFresh, onlineWaiting, startAutoSave } from './backup.js';
 import { createQuick } from './quick.js';
@@ -138,6 +138,7 @@ async function refreshSummary() {
   const all = await dayAll();
   state.sum = summarize(state.settings, all, state.dinners, todayKey());
   state.coinAdjust = (await kvGet('coinAdjust')) || []; // coins a grown-up added or took away in the portal
+  state.starAdjust = (await kvGet('starAdjust')) || []; // ⭐ job stars a grown-up gave or took back in the portal
   if (!state.quickLog) state.quickLog = (await kvGet('quickLog')) || []; // 🪙± moments from the front board (quick.js)
   if (!state.practice) state.practice = (await kvGet('practice')) || {};
   if (!state.grow) state.grow = (await kvGet('grow')) || {}; // 🌱 memory verses, plans, picture-it (grow.js) // 🏋️ practice drills: gold shards per child (portal.js)
@@ -152,7 +153,7 @@ const farm = createFarm({
   state, esc, kid: (id) => kid(id), todayKey: () => todayKey(), kvSet, earned: (id) => (state.sum?.coins[id] || 0) + (state.coinAdjust || []).filter((a) => a.kidId === id).reduce((n, a) => n + a.n, 0),
   speak: (...a) => speak(...a), unlockAudio: () => unlockAudio(), tone: (fn) => tone(fn), pop: (...a) => pop(...a),
   chime: () => chime(), burst: (...a) => burst(...a), toast: (h) => toast(h), renderKid: () => renderKid(), sessionText: () => sessionText(),
-  stars: (id) => state.sum?.stars?.[id] || 0, worked: (id) => workedToday(kid(id), state.days?.[id]),
+  stars: (id) => (state.sum?.stars?.[id] || 0) + (state.starAdjust || []).filter((a) => a.kidId === id).reduce((n, a) => n + a.n, 0), worked: (id) => workedToday(kid(id), state.days?.[id]),
   askKidCode: (...a) => askKidCode(...a),   // 29 Nov 2026: trading at the market stall (the other child agrees with their code)
 });
 // "Your animals work as hard as you do": the farm only produces on days a routine is finished
@@ -165,7 +166,7 @@ function workedToday(k, d) {
 }
 const portal = createPortal({
   state, esc, kid: (id) => kid(id), clock, todayKey: () => todayKey(), loadDay, dayPut, kvSet, refreshSummary: () => refreshSummary(),
-  coinsOf: (id) => coinsOf(id), flyCoins: (...a) => flyCoins(...a), speak: (...a) => speak(...a), toast: (h) => toast(h),
+  coinsOf: (id) => coinsOf(id), starsOf: (id) => farm.starsLeft(id), flyCoins: (...a) => flyCoins(...a), speak: (...a) => speak(...a), toast: (h) => toast(h),
   grownUp: (...a) => grownUp(...a), render: () => render(), listFor: (...a) => listFor(...a), doneCount: (...a) => doneCount(...a),
   openFarm: (id) => openFarm(id, { grown: true }), gamesOff: (id) => gamesOff(id),
   endGrace: () => { grownUntil = 0; }, coinTarget: (id) => coinTarget(id),
@@ -224,7 +225,7 @@ const visitToWin = (id) => {
 const readClock = (id) => {
   const d = state.days[id], job = !d?.done.readparent && defaultTab() === 'morning', waiting = !d?.done.readparent && d?.practice?.readparent?.ready;
   const kind = job || waiting ? 'job' : 'more', p = kind === 'job' ? practiceOf(d, 'readparent') : d?.more;
-  return { kind, p, running: !!p?.start, ready: kind === 'job' ? !!p?.ready : p?.acc >= MORE_MS, win: `${COINS.readMore} coins${visitToWin(id) ? ' and an extra visit' : ''}`, key: kind === 'job' ? `${id}:readparent` : id, text: mmss(Math.min(MORE_MS, practiceMs(p))) };
+  return { kind, p, running: !!p?.start, ready: kind === 'job' ? !!p?.ready : p?.acc >= MORE_MS, win: `${COINS.readMore} coins${visitToWin(id) ? `, ⭐ ${STARS.readMore} and an extra visit` : ` and ⭐ ${STARS.readMore}`}`, key: kind === 'job' ? `${id}:readparent` : id, text: mmss(Math.min(MORE_MS, practiceMs(p))) };
 };
 const reading = createReading({
   state, esc, kvSet, sheet, toast: (h) => toast(h), speakFor: (...a) => speakFor(...a), grownUp: (note) => grownUp(note),
@@ -256,6 +257,7 @@ const reading = createReading({
       await refreshSummary();
       renderKid();
       coinNews(before, id);
+      toast(`📚 Lovely reading! 🪙 ${COINS.readMore} and ⭐ ${STARS.readMore} job star`);
       return visit ? pickPrize(id) : undefined;
     }
     await dayPut(d);
@@ -777,7 +779,7 @@ function extrasSheet() {
   speak(`${k.name}, which job did you do?`);
   sheet(`<h2>⭐ Which job did you do, ${esc(k.name)}?</h2>
     <div class="job-grid">${list.map((h) => `<button class="job-pick ${d.extras[h.id] ? 'done' : claims[h.id] ? 'claimed' : ''}" data-pick="${h.id}" ${d.extras[h.id] ? 'disabled' : ''}>
-      <span>${h.icon}</span><b>${esc(h.name)}</b><small>${d.extras[h.id] ? '✓ Done' : claims[h.id] ? '⏳ Checking' : `🪙 ${h.coins || 2}`}</small></button>`).join('')}</div>
+      <span>${h.icon}</span><b>${esc(h.name)}</b><small>${d.extras[h.id] ? '✓ Done' : claims[h.id] ? '⏳ Checking' : `🪙 ${h.coins || 2} ⭐ ${STARS.extraJob}`}</small></button>`).join('')}</div>
     <button class="farm-btn small" data-c="close">Close</button>`, (e, el) => {
     if (e.target.closest('[data-c="close"]')) return el.remove();
     const p = e.target.closest('[data-pick]');
@@ -794,7 +796,7 @@ async function claimJob(jobId) {
   const h = listFor(k, 'extras').find((x) => x.id === jobId);
   if (!h || d.extras[h.id]) return;
   speak(`${h.name}. Did you finish it?`);
-  sheet(`<div class="reveal-animal">${h.icon}</div><h2>${esc(h.name)}</h2><p>Did you finish it? A grown-up checks, then you get 🪙 ${h.coins || 2}.</p>
+  sheet(`<div class="reveal-animal">${h.icon}</div><h2>${esc(h.name)}</h2><p>Did you finish it? A grown-up checks, then you get 🪙 ${h.coins || 2} and ⭐ ${STARS.extraJob} job stars.</p>
     <div class="claim-btns">
       <button class="farm-btn feed" data-c="now">✋ Yes! Grown-up, check now</button>
       <button class="farm-btn" data-c="later">⏳ Yes, check it later</button>
@@ -812,7 +814,7 @@ async function claimJob(jobId) {
       return;
     }
     speak(`Great! Your ${h.coins || 2} coins are waiting. A grown-up will check it soon.`);
-    toast(`⏳ 🪙 ${h.coins || 2} waiting: a grown-up checks your job, then the coins are yours.`);
+    toast(`⏳ 🪙 ${h.coins || 2} and ⭐ ${STARS.extraJob} waiting: a grown-up checks your job, then they are yours.`);
     renderKid();
   });
 }
@@ -1282,7 +1284,7 @@ function columnHTML(k, d, r) {
   } else if (r === 'extras') {
     const done = list.filter((h) => d.extras[h.id]);
     const claims = d.claims || {};
-    main = `<div class="col-note">⭐ Jobs you can do · tap one when it's done</div>
+    main = `<div class="col-note">⭐ Extra jobs · ${STARS.extraJob} stars each · tap one when it's done</div>
       <div class="icon-grid">${list.filter((h) => !d.extras[h.id] && !/^other/.test(h.id)).map((h) => `<button class="icon-job ${claims[h.id] ? 'claimed' : ''}" data-action="claim" data-job="${h.id}" aria-label="${esc(h.name)}">${h.icon}<small>${claims[h.id] ? '⏳' : `🪙${h.coins || 2}`}</small></button>`).join('')}</div>
       ${done.length ? `<div class="done-today">Done today: ${done.map((h) => h.icon).join(' ')}</div>` : ''}`;
     // 9 Dec 2026: between 11 and noon the board shows extras; the morning minute still shows once the morning jobs are done
