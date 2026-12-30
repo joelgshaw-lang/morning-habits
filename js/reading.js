@@ -3,9 +3,12 @@
 // The clocks are the ordinary ones in app.js (the 5-minute job, then every 5 more minutes for coins and a visit). They run while one of our books is open, or while she reads a paper book.
 // Neither counts until a grown-up checks it with the PIN. Every check is kept in kv 'reading': { kid: [{ t, book, who, min }] }.
 // To add a book: put it in books/<dir>/ (index.html, cover.svg, audio/), add it here, and add its files to ART in sw.js.
+// 30 Dec 2026 (Joel): in a book she can read to the iPad, which listens and helps (books/listen.js). Grown-ups set, for each child, how many
+// pages a day "Read to me" reads, and whether they take turns with the iPad: settings.readAloud[kid] = { pages, turns, ipad, hers }.
+const NO_LIMIT = 21;
 export const BOOKS = [{ dir: 'josie-plum-big-blue-pot', title: 'Josie Plum and the Big Blue Pot' }];
 const ours = (title) => BOOKS.find((b) => b.title === title);
-const WHO = ['Mum', 'Dad', 'Grandma', 'Grandpa', 'Eliana', 'Someone else'];
+const WHO = ['Mum', 'Dad', 'Grandma', 'Grandpa', 'Eliana', 'The iPad', 'Someone else'];
 
 /** Her last few paper books, newest first, no repeats. */
 export function bookChips(log, n = 4) {
@@ -20,6 +23,21 @@ export function bookChips(log, n = 4) {
 export function createReading(ctx) {
   const { state, esc } = ctx;
   let el = null, s = null, page = null;   // page: one of our books, open over this screen
+  const someone = (who) => ({ 'Someone else': 'someone', 'The iPad': 'the iPad' }[who] || who);
+  const cfg = (id) => ({ pages: 3, turns: false, ipad: 5, hers: 5, ...state.settings.readAloud?.[id] });
+  // What a book asks the app for, while it is open.
+  const host = (b) => {
+    const id = s.id, heard = () => ctx.heard(id), name = (i) => `${b.dir}:${i}`;
+    const left = () => (cfg(id).pages >= NO_LIMIT ? Infinity : Math.max(0, cfg(id).pages - heard().length));
+    return {
+      listening: ctx.setListening, hush: ctx.hush, touch: ctx.touch,
+      turns: () => (cfg(id).turns ? { ipad: cfg(id).ipad, hers: cfg(id).hers } : null),
+      pagesLeft: left, heardPage: (i) => heard().includes(name(i)),
+      hearPage: (i) => { if (heard().includes(name(i))) return true; if (!left()) return false; ctx.hear(id, name(i)); return true; },
+    };
+  };
+  const bookWindow = () => page?.querySelector('iframe').contentWindow;
+  const leaveBook = () => { try { bookWindow()?.stopReading?.(); } catch {} page?.remove(); page = null; window.readingHost = null; };
   const log = () => ((state.reading ||= {})[s.id] ||= []);
 
   const clockHTML = (c) => `<span data-${c.kind === 'job' ? 'practice' : 'more'}="${c.key}">${c.text}</span>`;
@@ -43,7 +61,7 @@ export function createReading(ctx) {
       <div class="rd-chips">${pick(WHO, s.who, 'who')}</div>
       ${c.ready || !s.book || ours(s.book) ? '' : `<button class="btn big calm-primary" data-rd="clock">${c.running ? '⏸ Pause' : '▶ Start reading'}</button>`}
       <button class="btn big rd-check ${c.ready ? 'ready' : ''}" data-rd="check">✅ Grown-up: check it off</button>
-      ${past.length ? `<p class="rd-past">Read so far: ${past.map((x) => `${esc(x.book)} to ${esc(x.who === 'Someone else' ? 'someone' : x.who)}`).join(' · ')}</p>` : ''}</div>`;
+      ${past.length ? `<p class="rd-past">Read so far: ${past.map((x) => `${esc(x.book)} to ${esc(someone(x.who))}`).join(' · ')}</p>` : ''}</div>`;
   }
 
   const keep = () => ctx.keep(s.id, { book: s.book, who: s.who });   // so her choices are still there if the screen closes
@@ -54,7 +72,7 @@ export function createReading(ctx) {
       ctx.speakFor(s.id, need); return ctx.toast(need);
     }
     const now = s;
-    if (!(await ctx.grownUp(`${esc(ctx.name(s.id))} read “${esc(s.book)}” to ${esc(s.who === 'Someone else' ? 'someone' : s.who)}`))) return;
+    if (!(await ctx.grownUp(`${esc(ctx.name(s.id))} read “${esc(s.book)}” to ${esc(someone(s.who))}`))) return;
     if (s !== now) return;
     const { id, book, who } = s;
     log().push({ t: ctx.now().toISOString(), book, who, min: ctx.minutes(id) });
@@ -82,9 +100,10 @@ export function createReading(ctx) {
     if (page) return;
     s.book = b.title; keep();
     ctx.hush();
+    window.readingHost = host(b);
     page = document.createElement('div');
     page.className = 'rd-page';
-    page.innerHTML = `<header><button class="btn" data-back>‹ My reading</button><span role="status"></span></header><iframe title="${esc(b.title)}" src="books/${b.dir}/index.html"></iframe>`;
+    page.innerHTML = `<header><button class="btn" data-back>‹ My reading</button><span role="status"></span></header><iframe allow="microphone" title="${esc(b.title)}" src="books/${b.dir}/index.html"></iframe>`;
     page.querySelector('[data-back]').onclick = shut;
     const f = page.querySelector('iframe');
     f.onload = () => { for (const ev of ['pointerdown', 'keydown']) f.contentWindow.addEventListener(ev, ctx.touch); f.contentWindow.document.getElementById('book')?.addEventListener('scroll', ctx.touch, { passive: true }); };   // turning pages counts as using the iPad
@@ -94,7 +113,7 @@ export function createReading(ctx) {
   }
   async function shut() {
     ctx.touch();
-    page?.remove(); page = null;
+    leaveBook();
     await ctx.run(s.id, false);
     draw();
   }
@@ -120,6 +139,23 @@ export function createReading(ctx) {
     draw();
     ctx.speakFor(id, 'Pick your book, and who you are reading to.');
   }
-  function close() { page?.remove(); page = null; el?.remove(); el = null; s = null; }
-  return { open, close, draw, isOpen: () => !!el, inBook: () => !!page };
+  function close() { leaveBook(); el?.remove(); el = null; s = null; }
+  // ---------- grown-ups ----------
+  function settingsHTML(k) {
+    const c = cfg(k.id);
+    const step = (what, label, small, show = c[what]) => `<div class="job-row-edit"><b>${label}<small> ${small}</small></b><span class="stepper"><button data-read-step="${k.id}:${what}:-1" aria-label="Fewer">−</button><b>${show}</b><button data-read-step="${k.id}:${what}:1" aria-label="More">+</button></span></div>`;
+    return `<h3>📚 ${esc(k.name)}: books in the app</h3>
+      ${step('pages', '“Read to me” pages a day', 'How many pages the iPad reads for them. Hearing the same page again is free', c.pages >= NO_LIMIT ? 'No limit' : c.pages)}
+      <div class="job-row-edit"><b>Take turns<small> The iPad reads some words, then ${esc(k.name)} reads the next ones. Off = ${esc(k.name)} reads it all</small></b><button class="farm-btn small" data-read-on="${k.id}">${c.turns ? 'On ✓' : 'Off'}</button></div>
+      ${c.turns ? step('ipad', 'Words the iPad reads', 'each turn') + step('hers', `Words ${esc(k.name)} reads`, 'each turn') : ''}`;
+  }
+  /** Handles the buttons above. The caller saves the settings. */
+  function settingsClick(ds) {
+    const all = (state.settings.readAloud ||= {});
+    if (ds.readOn) { all[ds.readOn] = { ...cfg(ds.readOn), turns: !cfg(ds.readOn).turns }; return; }
+    const [id, what, by] = ds.readStep.split(':'), c = cfg(id);
+    c[what] = what === 'pages' ? Math.max(0, Math.min(NO_LIMIT, c.pages + Number(by))) : Math.max(1, Math.min(50, c[what] + Number(by)));
+    all[id] = c;
+  }
+  return { settingsHTML, settingsClick, listening: () => { try { return !!bookWindow()?.isReading?.(); } catch { return false; } }, open, close, draw, isOpen: () => !!el, inBook: () => !!page };
 }

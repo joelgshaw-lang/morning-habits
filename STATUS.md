@@ -1,13 +1,26 @@
 # Morning Habits app: status
 
-Updated 30 Dec 2026 (app v108, pushed 30 Dec after Joel's "Yes, go live"; Joel to check on the iPad).
+Updated 30 Dec 2026 (app v109, pushed 30 Dec after Joel's "Yes, go live"; Joel to check on the iPad with Annabelle).
+
+### 🎤 She reads to the iPad (30 Dec 2026, v109)
+- **What (Joel):** in our own books, "🎤 I'll read": the iPad listens and lights up the word she is up to. A wrong word goes orange. After 4 wrong goes (`TRIES`; Joel said 4 or 5) Heart reads that word and she carries on. Pages turn by themselves. Tapping a word while she reads says it, with no limit.
+- **👥 Take turns (Joel):** the iPad reads some words, then she reads the next ones. Off to start with; 5 and 5 when switched on.
+- **Limit on "Read to me" (Joel):** 3 different pages a day (Claude's pick); hearing the same page again is free. Taking turns doesn't use it up.
+- **Grown-ups:** ⚙️ Settings → Morning jobs → Annabelle → 📚 books in the app (`settings.readAloud[kid]` = { pages, turns, ipad, hers }). Pages heard today: `d.readTo` on the day.
+- **Forgiving on purpose:** sound-alikes, names, a missing "the", stutters and going back all count as fine. The microphone is off whenever the iPad talks, when the book closes, and after 90 seconds of quiet. Listening uses the iPad's own speech service, which may need the internet.
+- **Code:** books/listen.js (all books; `follow()` works out what was read), the host part of js/reading.js. "The iPad" is a new choice under "Who are you reading to?".
+- **A new book also needs:** `tools/voice/book-words.py <dir>` (each word in Heart, audio/words.json) and `tools/voice/book-times.py <dir>` (when each word is said, audio/times.json), both files in `ART` in sw.js, and an index.html copied from Josie Plum's.
+- **Tested** on localhost with a pretend voice in Chrome's and Safari's engines, both ways up; saved for offline. **Not tried:** the real iPad with Annabelle's voice. Watch for: right words marked wrong, and a slow start to listening at each of her turns.
+
+Updated 30 Dec 2026 (app v108, pushed 30 Dec after Joel's "Yes, go live"; Joel checked it on the iPad: works).
 
 ### 📖 Our own books, right in the app (30 Dec 2026, v108)
 - **What (Joel):** books must open in the app, not in Libby. My reading now has a shelf: tap a cover and the book opens full screen, with the clock along the top. No Libby button (library books are locked to Libby). Paper books still count: type the name, then Start reading.
 - **Clock:** runs while a book is open, pauses when it is closed. After 5 minutes the book stays open so she can finish her page.
 - **Books so far:** Josie Plum and the Big Blue Pot. Kept in `books/`; the originals are in `Family and Personal/Annabelle's Books/`.
 - **To add a book:** a folder in `books/` (index.html, cover.svg, audio/), a line in `BOOKS` in js/reading.js, its files in `ART` in sw.js, and a new version.
-- **Tested** in Chrome's and Safari's engines, both ways up, with sound and offline. **Not tried:** the real iPad.
+- **Tested** in Chrome's and Safari's engines, both ways up, with sound and offline. **On the real iPad (30 Dec):** Joel says it works, after Grown-ups → Settings → 🔄 App → Update now (it was still showing the old Libby screen).
+- **Next:** three more Josie books, if Joel says yes.
 
 Updated 30 Dec 2026 (app v107, pushed 30 Dec after Joel's "Yes, go live"; Joel to check on the iPad).
 

@@ -28,9 +28,10 @@ button#say{background:var(--lemon)}button:disabled{opacity:.35}button:focus-visi
 </style></head><body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="wob" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".018" numOctaves="2" seed="4"/><feDisplacementMap in="SourceGraphic" scale="7"/></filter></svg>
 <main id="book" tabindex="-1"></main>
-<nav aria-label="Pages"><button id="back">‹ Back</button><button id="say">Read to me</button><span id="no" role="status"></span><button id="next">Next ›</button></nav>
+<nav aria-label="Pages"><button id="back">‹ Back</button><button id="mic">🎤 I’ll read</button><button id="say">Read to me</button><span id="no" role="status"></span><button id="next">Next ›</button></nav>
 <script src="story.js"></script><script src="art.js"></script>
-<script>{
+<script type="module">
+import {addListening} from '../listen.js';
 const $=i=>document.getElementById(i),book=$('book'),P=a=>(a||[]).map(t=>`<p>${t}</p>`).join('');
 const page=(cls,art,html)=>`<section class="${cls}"><div class="pic">${scene(art)}</div><div class="txt"><div>${html}</div></div></section>`;
 book.innerHTML=page('cover',COVER,'<h1>Josie Plum and the Big Blue Pot</h1><p style="margin-top:1em">A story in four short chapters, to read to somebody you love.</p>')
@@ -40,16 +41,20 @@ const n=STORY.length+2,snd=new Audio(),clips={};let cur=0;
 // Fetched ahead and played from memory, so it also works offline inside the family app.
 const clip=i=>clips[i]||=fetch(`audio/p${i}.mp3`).then(r=>{if(!r.ok)throw 0;return r.blob()}).then(b=>clips[i]=URL.createObjectURL(b)).catch(()=>{clips[i]=null});
 const show=()=>{$('back').disabled=!cur;$('next').disabled=cur===n-1;$('no').textContent=!cur?'Cover':cur===n-1?'The end':`${cur} of ${n-2}`;clip(cur);try{localStorage.setItem('josie1',cur)}catch{}};
-const hush=()=>{snd.pause();$('say').textContent='Read to me'};
+// A grown-up can set how many pages a day are read to her (js/reading.js). A page already read to her today is free to hear again.
+let host={};try{host=parent.readingHost||{}}catch{}
+const story=i=>i>0&&i<n-1,left=()=>host.pagesLeft?.()??Infinity,label=()=>story(cur)&&left()<Infinity?`Read to me (${host.heardPage(cur)?'again':left()+' left'})`:'Read to me';
+const hush=()=>{snd.pause();speechSynthesis?.cancel();$('say').textContent=label()};
 const go=(i,b='smooth')=>{i=Math.max(0,Math.min(n-1,i));book.scrollTo({left:i*book.clientWidth,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':b})};
-book.addEventListener('scroll',()=>{const i=Math.round(book.scrollLeft/book.clientWidth);if(i!==cur){cur=i;hush();show()}});
+book.addEventListener('scroll',()=>{const i=Math.round(book.scrollLeft/book.clientWidth);if(i!==cur){cur=i;hush();show();ears.turned(i)}});
 $('back').onclick=()=>go(cur-1);$('next').onclick=()=>go(cur+1);
 addEventListener('keydown',e=>{if(e.key==='ArrowRight')go(cur+1);if(e.key==='ArrowLeft')go(cur-1)});
-const phone=()=>{const u=new SpeechSynthesisUtterance(book.children[cur].querySelector('.txt').innerText);u.rate=.9;speechSynthesis?.speak(u)};
-$('say').onclick=()=>{if(!snd.paused)return hush();const i=cur,play=u=>{if(!u)return hush(),phone();snd.src=u;snd.play().catch(()=>{hush();phone()})};$('say').textContent='Stop';typeof clips[i]==='string'?play(clips[i]):clip(i).then(u=>{if(i===cur&&$('say').textContent==='Stop')play(u)})};
+const phone=()=>{const u=new SpeechSynthesisUtterance(book.children[cur].querySelector('.txt').innerText);u.rate=.9;u.onend=()=>hush();$('say').textContent='Stop';speechSynthesis?.speak(u)};
+$('say').onclick=()=>{if($('say').textContent==='Stop')return hush();ears.stop();if(story(cur)&&host.hearPage&&!host.hearPage(cur))return ears.note('That’s all I can read to you today. Your turn to read!',5000);const i=cur,play=u=>{if(!u)return hush(),phone();snd.src=u;snd.play().catch(()=>{hush();phone()})};$('say').textContent='Stop';typeof clips[i]==='string'?play(clips[i]):clip(i).then(u=>{if(i===cur&&$('say').textContent==='Stop')play(u)})};
 snd.onended=hush;
+const ears=addListening({pages:[...document.querySelectorAll('.txt')],page:()=>cur,go,first:1,last:n-2,button:$('mic'),quiet:hush,audio:'audio/'});
 // The words are as big as they can be with every page still fitting on this screen.
 const fit=()=>{const all=[...document.querySelectorAll('.txt')];for(let z=48;z>=22;z--){document.body.style.fontSize=z+'px';if(all.every(e=>e.scrollHeight<=e.clientHeight+1))break}};
 new ResizeObserver(()=>{fit();go(cur,'auto')}).observe(book);document.fonts?.ready.then(fit);
-let s=0;try{s=+localStorage.getItem('josie1')||0}catch{}cur=s<n-1?s:0;show();requestAnimationFrame(()=>go(cur,'auto'));
-}</script></body></html>
+let s=0;try{s=+localStorage.getItem('josie1')||0}catch{}cur=s<n-1?s:0;show();hush();requestAnimationFrame(()=>go(cur,'auto'));
+</script></body></html>

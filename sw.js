@@ -1,6 +1,6 @@
 // Offline support: serve from cache first, refresh the cache in the background.
 // Bump VERSION when you deploy a change so old files are cleared.
-const VERSION = 'v108';   // (30 Dec 2026) My reading: our own books open right in the app
+const VERSION = 'v109';   // (30 Dec 2026) My reading: she reads to the iPad, taking turns, and a daily limit on Read to me
 const CACHE = `morning-${VERSION}`;
 // The Heart voice recordings (audio/voice/, about 4,750 small files). A changed line gets a new file name, so a recording never goes
 // out of date: they stay in their own store through updates, and only new ones are fetched.
@@ -47,6 +47,9 @@ const ASSETS = [
 // picture never blocks an update (it is simply fetched when it's first shown). On an iPad, one big all-or-nothing
 // download (v46, v47) could stop the whole update from arriving.
 const ART = [
+  './books/listen.js',
+  './books/josie-plum-big-blue-pot/audio/words.json',
+  './books/josie-plum-big-blue-pot/audio/times.json',
   './books/josie-plum-big-blue-pot/art.js',
   './books/josie-plum-big-blue-pot/audio/p0.mp3',
   './books/josie-plum-big-blue-pot/audio/p1.mp3',

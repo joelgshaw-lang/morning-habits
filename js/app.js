@@ -12,7 +12,7 @@ import { createReading } from './reading.js';
 import { fruitById } from './fruits.js';
 import { createFarm } from './farm.js';
 import { askPin, grownPinOk } from './pinpad.js';
-import { sayAloud, hush } from './voice.js';
+import { sayAloud, hush, setListening } from './voice.js';
 import { initFruit, openFruitTime, skipFruitToday, runNightFruit, nightGrowth, fruitTileHTML, fruitBadgeHTML, sayBadge, fruitOfWeek } from './fruit.js';
 
 const app = document.getElementById('app');
@@ -173,7 +173,7 @@ const portal = createPortal({
   version: () => state.appVersion || '', updateNow: () => updateNow(),
   quickSection: (k) => quick.sectionHTML(k), quickHandle: (b) => quick.handle(b), quickWaiting: (id) => quick.waitingFor(id).length,
   openRock: (id) => openRock(id), openRockTest: () => openRockTest(), rockWorldOn: () => rockWorldOn(),
-  sendToRock: (...a) => sendToRock(...a), spelling: () => spelling, ask: () => ask,
+  sendToRock: (...a) => sendToRock(...a), spelling: () => spelling, ask: () => ask, reading: () => reading,
 });
 const quick = createQuick({
   state, esc, kid: (id) => kid(id), clock, kvGet, kvSet, toast: (h) => toast(h), sheet: (...a) => sheet(...a), grownUp: (...a) => grownUp(...a),
@@ -230,6 +230,7 @@ const readClock = (id) => {
 const reading = createReading({
   state, esc, kvSet, sheet, hush, toast: (h) => toast(h), speakFor: (...a) => speakFor(...a), grownUp: (note) => grownUp(note),
   picked: (id) => state.days[id]?.reading, keep: (id, v) => { state.days[id].reading = v; dayPut(state.days[id]); },
+  setListening, heard: (id) => state.days[id]?.readTo || [], hear: (id, pageName) => { const d = state.days[id]; (d.readTo ||= []).push(pageName); dayPut(d); },
   name: (id) => kid(id).name, now: () => clock.now(), clock: readClock, minutes: (id) => Math.floor(practiceMs(readClock(id).p) / 60000),
   touch: () => { state.lastTouch = Date.now(); }, done: () => renderKid(),
   run: async (id, on) => {
@@ -296,7 +297,7 @@ function moreDone(id) {
 }
 // 📚 Her reading time is up: a grown-up checks it off next.
 function readDone(id) {
-  speakFor(id, `Great reading, ${kid(id).name}! Ask a grown-up to check it off.`);
+  if (!reading.listening()) speakFor(id, `Great reading, ${kid(id).name}! Ask a grown-up to check it off.`);
   toast(`📚 ${esc(kid(id).name)}: ask a grown-up to check off your reading`);
   if (reading.isOpen()) { state.lastTouch = Date.now(); return reading.draw(); }
   if (!state.farmKid && !state.rockOpen && !state.prayer) renderKid();

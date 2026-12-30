@@ -1,0 +1,344 @@
+// 🎤 "I'll read" (30 Dec 2026, Joel): she reads the page out loud, the iPad follows along word by word, and a word she can't get after
+// TRIES goes is read to her in the Heart voice. Shared by every book in books/.
+// 👥 Take turns: the iPad reads some words, then she reads the next ones. A grown-up sets how many (js/reading.js).
+// follow() decides what has been read. It is plain sums with no screen or microphone, so it can be tested with node.
+import { HOMOPHONES } from '../js/ask-words.js';
+
+export const TRIES = 4;
+
+export const pageText = (s) => [s.c, ...(s.t || []), s.big, ...(s.t2 || [])].filter(Boolean).join(' ');
+/** A word with no capitals, marks or stretched letters: “Meeeow.” -> meow, Uh-oh -> uhoh. */
+export const key = (w) => String(w).toLowerCase().replace(/[^a-z0-9]/g, '').replace(/([a-z])\1{2,}/g, '$1');
+
+const NUMBERS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
+const ALSO = { mister: 'mr', mom: 'mum', ma: 'mum', okay: 'ok', miaow: 'meow', ohoh: 'uhoh', ohno: 'uhoh', uhuh: 'uhoh', oho: 'uhoh', mew: 'meow', mayow: 'meow', miao: 'meow', wack: 'whack' };
+const plain = (w) => { const k = key(w); return /^\d+$/.test(k) && NUMBERS[+k] ? NUMBERS[+k] : ALSO[k] || k; };
+// Little words speech listening often drops. If the next word is right, they count as read.
+const SMALL = new Set('a an the of to in on at is it i he she we and or as was his her him had has my up so be me if but did are for'.split(' '));
+const FILLERS = new Set(['um', 'umm', 'uh', 'er', 'erm', 'ah', 'hmm', 'mm']);
+const LONG = { im: ['i', 'am'], its: ['it', 'is'], wont: ['will', 'not'], theyre: ['they', 'are'], youre: ['you', 'are'] };
+
+// More words that sound the same to the iPad (the spelling list has the rest). Some only match in an Australian accent.
+const SOUND_SAME = 'uhoh oh|meow meeow|ate eight|knew new|no know|hole whole|by buy bye|son sun|see sea|paw poor pour pore|our are hour|blue blew|threw through|wait weight|one won|red read|been bean bin|be bee|tail tale|dug doug|ducked duct|ball bawl|bell belle|plum plumb|sam psalm|god gods|need knead|not knot|so sew|right write|side sighed|made maid|would wood|for four|too two to|i eye|oh owe|clay klay|let lets|sauce source|caught court|sort sought|saw sore|fort fought|law lore|flaw floor|father farther|stalk stork|feet feat|great grate|night knight|nose knows|hair hare|pair pear|bear bare|stair stare|mail male|sail sale|pail pale|week weak|meet meat|steel steal|flower flour|road rode|toe tow|morning mourning|board bored|piece peace|pieces peaces|rowed road|rolled rold'.split('|').map((g) => g.split(' '));
+const alike = new Map();
+for (const g of [...HOMOPHONES.map((x) => x.map(([w]) => w)), ...SOUND_SAME]) { const ks = g.map(plain); for (const k of ks) alike.set(k, new Set([...(alike.get(k) || []), ...ks])); }
+const bones = (k) => k.replace(/ph/g, 'f').replace(/ck|c|q/g, 'k').replace(/z/g, 's').replace(/(.)\1/g, '$1').replace(/(?!^)[aeiouyh]/g, '');
+function oneApart(a, b) {
+  if (Math.abs(a.length - b.length) > 1) return false;
+  let i = 0; while (i < a.length && a[i] === b[i]) i++;
+  return a.slice(i + 1) === b.slice(i + 1) || a.slice(i) === b.slice(i + 1) || a.slice(i + 1) === b.slice(i);
+}
+
+/** Names in a book: words that only ever have a capital, also in the middle of a sentence. Listening spells those all sorts of ways (Josie, Josey). */
+export function namesIn(list) {
+  const small = new Set(list.filter((w) => /^[^A-Za-z]*[a-z]/.test(w)).map(plain));
+  return new Set(list.filter((w, i) => i && /^[A-Z][a-z]/.test(w) && !/[.!?:”]$/.test(list[i - 1])).map((w) => plain(w.replace(/[’']s\b/, ''))).filter((k) => !small.has(k)));
+}
+/** The words of a page, ready to follow. */
+export const pageWords = (list, names = namesIn(list)) => list.map((w) => ({ k: plain(w), small: SMALL.has(plain(w)), name: names.has(plain(w.replace(/[’']s\b/, ''))) }));
+/** Did she say this word? */
+export function same(word, heard) {
+  const a = word.k, b = heard;
+  if (a === b || alike.get(a)?.has(b)) return true;
+  if (a.length > 2 && b.length > 2 && (a === `${b}s` || b === `${a}s`)) return true;
+  if (word.name && a[0] === b[0] && (bones(a) === bones(b) || (b.length > 2 && oneApart(bones(a), bones(b))))) return true;
+  return a.length >= 7 && b.length >= 6 && oneApart(a, b);
+}
+
+/** What she said, cut into words. */
+export const heardWords = (text) => String(text).replace(/[-–—]/g, ' ').split(/\s+/).map(plain).filter(Boolean);
+
+/**
+ * Follows what she said through the page.
+ * words: pageWords. read: which are already read. said: heardWords. sure: how many of those won't change any more.
+ * before: the end of the last page (she may still be finishing it).
+ * Gives { read, at, misses }: `at` is the word she is up to, `misses` how many goes at it were wrong.
+ */
+export function follow(words, readSoFar, said, sure = said.length, before = []) {
+  const read = [...readSoFar];
+  const next = (i) => { while (i < words.length && read[i]) i++; return i; };
+  let at = next(0), misses = 0, ahead = null, counted = false, i = 0;
+  // How many heard words make up word j, or 0. "did not" is didn't, "uh oh" is uh-oh.
+  const hit = (j) => {
+    const w = words[j], a = said[i], b = said[i + 1];
+    if (!w) return 0;
+    if (same(w, a)) return 1;
+    if (b && (a + b === w.k || (LONG[w.k] && LONG[w.k][0] === a && LONG[w.k][1] === b) || (b === 'not' && `${a}nt` === w.k))) return 2;
+    return 0;
+  };
+  while (i < said.length && at < words.length) {
+    const t = said[i];
+    let n = hit(at), upTo = at;
+    if (!n && !ahead) for (let j = at; j < at + 2 && words[j]?.small && !n; j++) { n = hit(j + 1); upTo = j + 1; }
+    if (n) {
+      for (let j = at; j <= upTo; j++) read[j] = true;
+      at = next(at); misses = 0; ahead = null; counted = false; i += n; continue;
+    }
+    if (words[at + 1] && words[at].k + words[at + 1].k === t) { read[at] = read[at + 1] = true; at = next(at); misses = 0; ahead = null; counted = false; i++; continue; }
+    // She has gone past the word and is reading on. That is one go, and what she reads there still counts.
+    const from = ahead ? ahead.to : at + 1;
+    let j = from; while (j < from + 3 && !(n = hit(j))) j++;
+    if (n) {
+      ahead ||= { run: 0, seen: [], lost: 0 };
+      ahead.run++; ahead.lost = 0; ahead.to = j + 1; ahead.seen.push(j); i += n;
+      if (ahead.run >= 2) { for (const s of ahead.seen) read[s] = true; if (!counted) { misses++; counted = true; } }
+      continue;
+    }
+    if (ahead?.run >= 2 && ahead.lost < 2) { ahead.lost++; i++; continue; }
+    ahead = null;
+    if (FILLERS.has(t)) { i++; continue; }
+    // Going back over words she has already read is fine. So is the first half of a word still being said.
+    const back = [...before, ...words.slice(Math.max(0, at - 14), at)];
+    if (back.some((w) => same(w, t))) { counted = false; i++; continue; }
+    if (i === said.length - 1 && (i >= sure || (t.length > 1 && words[at].k.startsWith(t) && LONG[words[at].k]))) break;
+    misses++; counted = true; i++;
+  }
+  return { read, at, misses };
+}
+
+// ---------- the screen and the microphone ----------
+
+const CSS = `.w{border-radius:.22em;transition:background .15s,color .15s}.listening .w{cursor:pointer}
+.w.read{color:var(--teal)}.w.now{background:var(--lemon);box-shadow:0 0 0 .1em var(--lemon);color:var(--ink)}
+.w.again{background:#ffc078;box-shadow:0 0 0 .1em #ffc078}.w.helped{text-decoration:underline dotted 3px #c2570c;text-underline-offset:.16em}
+.turns .w.theirs:not(.read){color:#6b4bb8}.w.saying{background:#cdb9ff;box-shadow:0 0 0 .1em #cdb9ff}
+/* over the picture, never over the words */
+#ear{position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:5;width:max-content;max-width:92vw;padding:10px 20px;border-radius:24px;background:var(--ink);color:#fff;font:700 19px/1.3 Grandstander,"Comic Sans MS",sans-serif;text-align:center;pointer-events:none}
+#ear:empty{display:none}button#mic[aria-pressed=true]{background:#ffb8a8}
+@media(max-width:700px){nav{flex-wrap:wrap;justify-content:center}}
+@media(min-aspect-ratio:1/1){#ear{left:21.5%;max-width:40vw}}`;
+
+/** Adds "I'll read" to a book. pages: the .txt of each page. page(): which is showing. go(i): turn to it. first, last: the story pages. quiet(): stop "Read to me". */
+export function addListening({ pages, page, go, first, last, button, quiet, audio }) {
+  // Inside the family app the app's own page does the listening: that is what is known to work on the iPad.
+  let top = window; try { if (parent.readingHost) top = parent; } catch {}
+  const host = top.readingHost || {}, SR = top.SpeechRecognition || top.webkitSpeechRecognition;
+  document.head.append(Object.assign(document.createElement('style'), { textContent: CSS }));
+  const ear = Object.assign(document.createElement('div'), { id: 'ear' }); ear.setAttribute('role', 'status'); document.body.append(ear);
+  let noteTimer = 0;
+  const note = (t, ms = 0) => { clearTimeout(noteTimer); ear.textContent = t; if (ms) noteTimer = setTimeout(() => { ear.textContent = ''; }, ms); };
+  if (!SR) { button.remove(); return { note, stop() {}, turned() {} }; }
+
+  // Every word gets its own span, so it can light up.
+  const spans = pages.map((el, n) => {
+    if (n < first || n > last) return [];
+    const texts = [], walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), out = [];
+    while (walk.nextNode()) texts.push(walk.currentNode);
+    for (const t of texts) t.replaceWith(...t.data.split(/(\s+)/).filter(Boolean).map((x) => {
+      if (!key(x)) return x;
+      const s = document.createElement('span'); s.className = 'w'; s.textContent = x; out.push(s); return s;
+    }));
+    return out;
+  });
+
+  const names = namesIn(spans.flat().map((s) => s.textContent));
+
+  let on = false, sr = null, n = -1, words = [], read = [], before = [], start = null, said = [], skip = 0, at = 0;
+  let goes = 0, counted = 0, goAt = 0, busy = false, settle = 0, lastHeard = 0, was0 = 0, quick = 0, turning = 0, ac = null, job = 0;
+  let turns = null, live = false, playing = null;
+  const files = {};
+  const load = (f) => (files[f] ||= fetch(audio + f).then((r) => { if (!r.ok) throw 0; return f.endsWith('.json') ? r.json() : r.arrayBuffer(); }).catch(() => { delete files[f]; return null; }));
+  // Take turns: whose word is it? Counted through the whole story, so the numbers carry on over the page.
+  const theirs = (i) => !!turns && (spans.slice(0, n).reduce((t, p) => t + p.length, 0) + i) % (turns.ipad + turns.hers) < turns.ipad;
+  const turnEnd = (i) => { const who = theirs(i); let e = i; while (e < words.length && !read[e] && theirs(e) === who) e++; return e; };
+
+  function paint() {
+    spans[n]?.forEach((s, i) => {
+      s.classList.toggle('read', !!read[i]);
+      s.classList.toggle('now', on && live && i === at && !busy);
+      s.classList.toggle('theirs', theirs(i));
+      s.classList.toggle('again', on && i === at && !busy && goes > 0 && (!words[i].small || goes > 1));
+    });
+  }
+  function openPage(i) {
+    if (n >= 0) spans[n].forEach((s) => s.classList.remove('now', 'again', 'saying'));
+    before = n >= 0 && i === n + 1 ? words.slice(-6) : [];
+    n = i; words = pageWords(spans[n].map((s) => s.textContent), names); read = words.map(() => false);
+    at = was0 = 0; goes = counted = 0; start = [...read]; skip = said.length; paint();
+  }
+  // From here on, only new words count (after a restart, or when the iPad throws away what it had).
+  const fresh = () => { start = [...read]; skip = 0; said = []; counted = 0; was0 = at; };
+
+  function hear(options, final) {
+    // Some iPads drop the earlier words after a pause and begin again.
+    if (options[0].length < said.length - 3 && options[0][0] !== said[0]) fresh();
+    else if (options[0].length < skip) skip = options[0].length;
+    said = options[0];
+    let best = null;
+    for (const o of options) {
+      const mine = o.slice(skip), r = follow(words, start, mine, final ? mine.length : mine.length - 1, before);
+      if (!best || r.at > best.at || (r.at === best.at && r.misses < best.misses)) best = r;
+    }
+    const was = at;
+    best.read.forEach((v, i) => { if (v) read[i] = true; });
+    at = read.indexOf(false); if (at < 0) at = words.length;
+    // Listening often misses a last little word ("on the"). There is nothing after it to show she said it, so let it go.
+    if (final && at > was0 && at < words.length && !theirs(at)) {
+      const end = turnEnd(at);
+      if (end - at <= 2 && words.slice(at, end).every((w) => w.small) && !best.misses) { for (let i = at; i < end; i++) read[i] = true; at = read.indexOf(false); if (at < 0) at = words.length; }
+    }
+    if (at !== was) { goes = counted = 0; note(''); }
+    if (at === words.length || theirs(at)) return carryOn();
+    // Bits of one wrong go often arrive as two or three words, so what comes together counts once.
+    if (best.at === at && best.misses > counted) {
+      counted = best.misses;
+      if (Date.now() - goAt > 1000) { goes++; goAt = Date.now(); }
+      if (goes >= TRIES) return help(at, true);
+      if (!words[at].small || goes > 1) note('Try the orange word again');
+    }
+    paint();
+  }
+
+  function donePage() {
+    const from = n;
+    note('⭐ Great reading!', 1600);
+    clearTimeout(turning);
+    turning = setTimeout(() => {
+      if (!on || n !== from) return;
+      if (n === last) { stop(); note('⭐ You read the whole story!', 5000); }
+      go(from + 1);
+    }, 1100);
+  }
+
+  // What happens next: the page is finished, the iPad's turn, or her turn.
+  function carryOn() {
+    paint();
+    if (!on) return;
+    if (at === words.length) return donePage();
+    if (theirs(at)) return ipadReads();
+    if (!sr) listen();
+  }
+
+  /** Plays part of a recording. each(seconds) runs as it plays. Gives false if it can't. */
+  async function play(data, from = 0, to = 0, each = null) {
+    if (!data || !ac) return false;
+    if (ac.state !== 'running') await Promise.race([ac.resume().catch(() => {}), new Promise((r) => setTimeout(r, 500))]);
+    if (ac.state !== 'running') return false;
+    const mine = job;
+    try {
+      const sound = await ac.decodeAudioData(data.slice(0));
+      if (mine !== job) return true;
+      const long = (to || sound.duration) - from, src = playing = ac.createBufferSource(), edge = ac.createGain(), t = ac.currentTime + 0.03;
+      src.buffer = sound; src.connect(edge); edge.connect(ac.destination);
+      edge.gain.setValueAtTime(0, t); edge.gain.linearRampToValueAtTime(1, t + 0.01); edge.gain.setValueAtTime(1, t + long - 0.02); edge.gain.linearRampToValueAtTime(0, t + long);   // no click at the cut
+      const tick = each && setInterval(() => each(from + ac.currentTime - t), 40);
+      await new Promise((done) => { src.onended = done; setTimeout(done, long * 1000 + 800); src.start(t, from, long); });
+      clearInterval(tick); playing = null;
+      return true;
+    } catch { return false; }
+  }
+  async function say(i) {
+    const span = spans[n][i], b64 = (await load('words.json'))?.[key(span.textContent)];
+    if (b64 && await play(Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)).buffer)) return;
+    await new Promise((done) => {   // no recording: the iPad's own voice
+      if (!window.speechSynthesis) return done();
+      const u = new SpeechSynthesisUtterance(span.textContent.replace(/[“”"]/g, '')); u.lang = 'en-AU'; u.rate = 0.85; u.onend = u.onerror = done;
+      setTimeout(done, 3000); speechSynthesis.speak(u);
+    });
+  }
+  // Take turns: the iPad reads its words from the page's own recording, each word lighting up as it is said.
+  async function ipadReads() {
+    if (busy) return;
+    busy = true; const mine = ++job, from = at, end = turnEnd(at), row = spans[n];
+    quietMic(); paint(); note('👂 My turn. Listen…');
+    const [times, sound] = await Promise.all([load('times.json'), load(`p${n}.mp3`)]);
+    if (mine !== job) return;
+    const t = times?.[n], light = (k) => row.forEach((s, i) => { s.classList.toggle('saying', i === k); if (i >= from && i < k) s.classList.add('read'); });
+    const done = t?.length === row.length + 1 && await play(sound, t[from], t[end], (now) => { if (mine !== job) return; let k = from; while (k < end - 1 && now >= t[k + 1]) k++; light(k); });
+    if (!done) for (let i = from; i < end && mine === job; i++) { light(i); await say(i); }
+    if (mine !== job) return;
+    row.forEach((s) => s.classList.remove('saying'));
+    for (let i = from; i < end; i++) read[i] = true;
+    at = read.indexOf(false); if (at < 0) at = words.length;
+    goes = 0; busy = false; lastHeard = Date.now(); live = false;
+    note(at < words.length && !theirs(at) ? '🎤 Your turn!' : '', 2500);
+    carryOn();
+  }
+  // Reads one word to her. The microphone is off meanwhile, so the iPad doesn't hear itself.
+  async function help(i, moveOn) {
+    if (busy) return;
+    busy = true; const mine = ++job, span = spans[n][i];
+    quietMic(); paint(); span.classList.add('saying');
+    note(`This word is “${span.textContent.replace(/^[^a-z0-9]+|[^a-z0-9]+$/gi, '')}”`);
+    await new Promise((r) => setTimeout(r, 250));
+    if (mine === job) await say(i);
+    span.classList.remove('saying');
+    if (mine !== job) return;
+    busy = false; lastHeard = Date.now();
+    if (moveOn) { read[i] = true; span.classList.add('helped'); goes = 0; at = read.indexOf(false); if (at < 0) at = words.length; }
+    note('');
+    carryOn();
+  }
+
+  setInterval(() => { if (on && !busy && Date.now() - lastHeard > 90000) { stop(); note('I stopped listening. Tap 🎤 to keep going.', 7000); } }, 5000);   // nobody is reading: microphone off
+  const quietMic = () => { clearTimeout(settle); const r = sr; sr = null; if (r) { r.onresult = r.onend = r.onerror = null; try { r.abort(); } catch {} } };
+  function listen() {
+    quietMic(); fresh();
+    const r = sr = new SR(), began = Date.now();
+    setTimeout(() => { if (sr === r && !live) { live = true; paint(); } }, 1500);
+    r.lang = 'en-AU'; r.continuous = true; r.interimResults = true; r.maxAlternatives = 5;
+    r.onstart = () => { if (sr === r) { live = true; paint(); } };   // the yellow word shows once it can hear her
+    r.onresult = (e) => {
+      if (sr !== r || busy) return;
+      lastHeard = Date.now(); quick = 0; host.touch?.();
+      const all = [...e.results], end = all.pop(), first = heardWords(all.map((x) => x[0].transcript).join(' '));
+      const options = [...end].map((a) => [...first, ...heardWords(a.transcript)]);
+      clearTimeout(settle);
+      hear(options, end.isFinal);
+      // The last word may still change. If nothing more comes for a moment, that is what she said.
+      if (!end.isFinal && sr === r) settle = setTimeout(() => { if (sr === r && !busy) hear(options, true); }, 900);
+    };
+    r.onerror = (e) => {
+      if (sr !== r) return;
+      if (/not-allowed|audio-capture/.test(e.error)) { stop(); note('The microphone is turned off. Ask a grown-up to allow it.', 7000); }
+      else if (e.error === 'network') { stop(); note('Listening needs the internet.', 6000); }
+    };
+    r.onend = () => {   // the iPad stops by itself now and then: start again
+      if (sr !== r) return;
+      sr = null; quick = Date.now() - began < 1500 ? quick + 1 : 0;
+      if (quick > 4) { stop(); return note('Listening isn’t working just now. Try again soon.', 6000); }
+      setTimeout(() => { if (on && !sr && !busy && at < words.length && !theirs(at)) listen(); }, 200);
+    };
+    try { r.start(); } catch { stop(); note('Listening isn’t working just now. Try again soon.', 6000); }
+  }
+
+  function begin() {
+    quiet(); host.hush?.();
+    const i = page() < first || page() > last ? first : page();
+    on = true; quick = 0; lastHeard = Date.now(); said = [];
+    try { ac ||= new (window.AudioContext || window.webkitAudioContext)(); ac.resume().catch(() => {}); } catch {}   // must happen in her tap, or the iPad stays silent
+    host.listening?.(true); load('words.json');
+    turns = host.turns?.() || null; live = false; document.body.classList.toggle('turns', !!turns);
+    button.textContent = '⏹ Stop'; button.setAttribute('aria-pressed', 'true'); document.body.classList.add('listening');
+    if (i !== n || at >= words.length) openPage(i); else paint();   // same page: carry on where she was
+    if (i !== page()) go(i);
+    if (!turns) note('👂 Read the yellow word', 3000);
+    carryOn();
+  }
+  function stop() {
+    if (!on) return;
+    on = false; busy = false; job++; clearTimeout(turning); quietMic(); try { playing?.stop(); } catch {} playing = null; host.listening?.(false);
+    spans[n]?.forEach((s, i) => { s.classList.remove('saying'); s.classList.toggle('read', !!read[i]); });
+    button.textContent = label(); button.setAttribute('aria-pressed', 'false'); document.body.classList.remove('listening');
+    note(''); paint();
+  }
+  const label = () => (host.turns?.() ? '👥 Take turns' : '🎤 I’ll read');
+  button.textContent = label(); button.setAttribute('aria-pressed', 'false');
+  button.onclick = () => (on ? stop() : begin());
+  document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); });
+  addEventListener('pagehide', stop);
+  document.addEventListener('click', (e) => {   // tap any word to hear it
+    const i = on && !busy ? spans[n].indexOf(e.target.closest?.('.w')) : -1;
+    if (i >= 0) help(i, false);
+  });
+  window.stopReading = stop; window.isReading = () => on;
+  return {
+    note, stop, listening: () => on,
+    turned(i) {   // the page was turned, by her or by us
+      if (!on || i === n) return;
+      if (i < first || i > last) return stop();
+      job++; busy = false; try { playing?.stop(); } catch {} playing = null;
+      openPage(i); carryOn();
+    },
+  };
+}

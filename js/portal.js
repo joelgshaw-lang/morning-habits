@@ -290,6 +290,7 @@ export function createPortal(ctx) {
         <button class="del" data-del-morning="${h.id}" aria-label="Remove">🗑</button></div>`).join('')}
       ${k.habits.some((h) => h.id === 'spelling') ? ctx.spelling().settingsHTML(k) : ''}
       ${ctx.ask().settingsHTML(k)}
+      ${k.habits.some((h) => h.id === 'readparent') ? ctx.reading().settingsHTML(k) : ''}
       <h3>Add a morning job for ${esc(k.name)}</h3>
       <div class="idea-list">${MORNING_IDEAS.filter((x) => !k.habits.some((h) => h.name === x.name)).map((x) => `<button class="idea" data-morning-idea="${esc(x.name)}" data-icon="${x.icon}">${x.icon} ${esc(x.name)}</button>`).join('')}</div>
       ${addForm('morning', false)}`;
@@ -552,6 +553,7 @@ export function createPortal(ctx) {
       const said = ctx.ask().settingsClick(ds);
       saveSettings(); draw(); return said ? ctx.toast(said) : undefined;
     }
+    if (ds.readOn || ds.readStep) { ctx.reading().settingsClick(ds); saveSettings(); return draw(); }   // 📚 (30 Dec 2026) taking turns, and how much is read to them
     if (ds.visit) {
       const row = VISIT_ROWS.find((r) => r[0] === ds.visit), v = visitSet();
       v[ds.visit] = Math.max(row[3], Math.min(row[4], v[ds.visit] + Number(ds.by)));
