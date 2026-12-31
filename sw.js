@@ -1,6 +1,6 @@
 // Offline support: serve from cache first, refresh the cache in the background.
 // Bump VERSION when you deploy a change so old files are cleared.
-const VERSION = 'v111';   // (30 Dec 2026) Rock World full screen and My screen; the old Build on the Rock taken out; the game's code split into small parts
+const VERSION = 'v112';   // (31 Dec 2026) screen time limits that hold; sounding out sound by sound; quicker, kinder listening; full screen keeps what they are building
 const CACHE = `morning-${VERSION}`;
 // The Heart voice recordings (audio/voice/, about 4,750 small files). A changed line gets a new file name, so a recording never goes
 // out of date: they stay in their own store through updates, and only new ones are fetched.
@@ -52,9 +52,10 @@ const ASSETS = [
 const ART = [
   './books/listen.js',
   './books/sounds.js',
+  './books/sound-says.js',
   './books/josie-plum-big-blue-pot/audio/words.json',
   './books/josie-plum-big-blue-pot/audio/times.json',
-  './books/josie-plum-big-blue-pot/audio/words-slow.json',
+  './books/sounds.json',
   './books/josie-plum-big-blue-pot/art.js',
   './books/josie-plum-big-blue-pot/audio/p0.mp3',
   './books/josie-plum-big-blue-pot/audio/p1.mp3',

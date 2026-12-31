@@ -386,7 +386,7 @@ async function rockTouch(id, late) {
 // A grown-up opening it (PIN) gets the full minutes each time and never uses up a child's visit, the same as the farm.
 function openRock(id) { grow.beforeRock(id, () => openRockNow(id, { visit: `grown-${Date.now()}` })); }
 // 🏗️ 28 Dec 2026 (Joel: "the default is that they get two Build on the Rock visits and two farm visits"): a child opens their own
-// building from the board, with the farm's rules: jobs done first, their own code, an hour apart, the last visit after lunch.
+// building from the board, with the farm's rules: jobs done first, their own code, an hour apart (farm and building share the wait), the last visit after lunch.
 // The 1-minute morning building is separate and never uses up a visit.
 async function rockVisit(id) {
   if (gamesOff(id)) return;
@@ -406,6 +406,7 @@ async function rockVisit(id) {
     const extra = useBonus(rockVisits(id));
     if (extra) spendBonus(id, 'rock');
     else { d.rockVisits = (d.rockVisits || 0) + 1; d.lastRockAt = clock.now().toISOString(); }
+    d.lastGameAt = clock.now().toISOString();
     await dayPut(d);
     openRockNow(id, { visit: `${todayKey()}-${extra ? `extra${d.won?.usedRock || ''}` : d.rockVisits}` });
   });
@@ -441,7 +442,7 @@ function closeRock() {
 window.addEventListener('message', (e) => {
   if (e.origin !== location.origin) return;
   if (e.data?.type === 'rock-activity') state.lastTouch = Date.now();
-  if (e.data?.type === 'rock-close') closeRock();
+  if (e.data?.type === 'rock-close') { closeRock(); if (e.data.why === 'time') toast('🏠 Building time is finished.'); }
 });
 
 // ---------- app version and updates ----------
@@ -495,8 +496,11 @@ const playsLeft = (id) => {
   return Math.max(0, visitRules().plays - (f.visitDay === todayKey() ? f.visits || 0 : 0) - (d?.rockVisits || 0) - (d?.more?.used ? 1 : 0) - (w.usedFarm || 0) - (w.usedRock || 0));
 };
 const capped = (id, v) => { const room = playsLeft(id), left = Math.min(v.left, room); return { ...v, left, bonus: Math.min(v.bonus, room - left) }; };
-const farmVisits = (id) => { const f = farm.farmOf(id), max = visitRules().farm, today = f.visitDay === todayKey(); return capped(id, { max, left: Math.max(0, max - (today ? f.visits || 0 : 0)), last: today ? f.lastVisitAt : null, bonus: moreBonus(id, 'farm') }); };
-const rockVisits = (id) => { const d = state.days[id], max = visitRules().rock; return capped(id, { max, left: Math.max(0, max - (d?.rockVisits || 0)), last: d?.lastRockAt, bonus: moreBonus(id, 'rock') }); };
+// ⏳ One break for both games (31 Dec 2026, Joel: after closing, "they can get straight back into it"): a farm or building visit
+// starts the hour's wait for BOTH, so closing one game never opens the other straight away.
+const lastGameAt = (id) => { const f = farm.farmOf(id), d = state.days[id]; return [d?.lastGameAt, d?.lastRockAt, f.visitDay === todayKey() ? f.lastVisitAt : null].filter(Boolean).sort().pop() || null; };
+const farmVisits = (id) => { const f = farm.farmOf(id), max = visitRules().farm, today = f.visitDay === todayKey(); return capped(id, { max, left: Math.max(0, max - (today ? f.visits || 0 : 0)), last: lastGameAt(id), bonus: moreBonus(id, 'farm') }); };
+const rockVisits = (id) => { const d = state.days[id], max = visitRules().rock; return capped(id, { max, left: Math.max(0, max - (d?.rockVisits || 0)), last: lastGameAt(id), bonus: moreBonus(id, 'rock') }); };
 const lunchAt = () => { const l = new Date(clock.now()); l.setHours(VISIT_LUNCH[0], VISIT_LUNCH[1], 0, 0); return l; };
 // True when the next visit is the last one of the day and it is still before lunch. (A child with only one visit a day may use it any time.)
 const waitLunch = (v) => !v.bonus && v.max > 1 && v.left === 1 && clock.now() < lunchAt();
@@ -643,16 +647,17 @@ async function openFarm(id, { grown = false } = {}) {
     return toast(`⏳ Farm again ${when}.`);
   }
   if (!(await askKidCode(id))) return;
-  if (useBonus(farmVisits(id))) {
-    spendBonus(id, 'farm');
-    await dayPut(state.days[id]);
-  } else {
+  const extra = useBonus(farmVisits(id));
+  state.days[id].lastGameAt = clock.now().toISOString();
+  if (extra) spendBonus(id, 'farm');
+  else {
     const f = farm.farmOf(id);
     if (f.visitDay !== todayKey()) { f.visitDay = todayKey(); f.visits = 0; }
     f.visits++;
     f.lastVisitAt = clock.now().toISOString();
     kvSet('farms', state.farms);
   }
+  await dayPut(state.days[id]);
   enterFarm(k, false);
 }
 

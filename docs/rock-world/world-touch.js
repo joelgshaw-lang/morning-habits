@@ -208,7 +208,8 @@ function startTouch(){TOUCH=true;touchOver=false;fp=false;touchEnd=Date.now()+60
   const hay=R.summary(S).hay,left=R.todayLeft(S);say((hay?w('hay.line',{n:hay})+' ':'')+(left?w('touch.left',{n:left}):w('touch.none')),true);
   clearInterval(touchTimer);touchTimer=setInterval(tickTouch,500);tickTouch();draw()}
 function tickTouch(){const left=Math.max(0,Math.ceil((touchEnd-Date.now())/1000));$('touchLeft').textContent=w('touch.head')+' · '+(left?Math.floor(left/60)+':'+String(left%60).padStart(2,'0'):'done');
-  if(!left&&!touchOver){touchOver=true;tool='walk';say(w('touch.over'),true);clearInterval(touchTimer);draw()}}
+  if(!left&&!touchOver){touchOver=true;tool='walk';say(w('touch.over'),true);draw()}
+  if(touchOver){const more=Math.max(0,Math.ceil((touchEnd+WALK_SECS*1000-Date.now())/1000));$('touchLeft').textContent=w('time.walk',{time:timeFmt(more)});if(!more){clearInterval(touchTimer);timeClose()}}}
 $('jumpBtn').addEventListener('pointerdown',e=>{e.preventDefault();if(busyModal()||!S)return;jump(false)});
 $('homeBtn').onclick=()=>{save();try{window.parent.postMessage({type:'rock-close'},location.origin)}catch(e){}};
 $('touchDone').onclick=()=>{clearInterval(touchTimer);if(window.parent!==window){try{window.parent.postMessage({type:'rock-close'},location.origin)}catch(e){}}
@@ -217,16 +218,21 @@ $('touchDone').onclick=()=>{clearInterval(touchTimer);if(window.parent!==window)
 /* ---------- the children's building time (29 Nov 2026, Joel: "make sure that the time runs out after three minutes of building"):
    in the children's game (live, not the morning minute) each child has 3 minutes of building a day. It counts while the building
    is open and showing, is saved in the day's record (so closing and opening never resets it), and a new day starts at 3am.
-   When it is used: building stops, they can still walk and look around, pieces still arrive, and 🏠 Home is there. ---------- */
+   When it is used: building stops, they can walk and look around for one more minute, then the building closes by itself
+   (31 Dec 2026, Joel: it has to be a real limit on screen time). The morning minute does the same. ---------- */
 let buildOver=false,buildTick=0,buildSaid=false;
+const WALK_SECS=60;let walkLeft=WALK_SECS;
+function timeClose(){if(!INFRAME)return;save();try{window.parent.postMessage({type:'rock-close',why:'time'},location.origin)}catch(e){}}
 const timeOn=()=>LIVE&&!TOUCH&&!demo;
 function timeFmt(n){n=Math.ceil(n);return Math.floor(n/60)+':'+String(n%60).padStart(2,'0')}
 const MORE=()=>QS.get('more')==='1'?'time.more':'time.up';   /* 28 Dec 2026: another visit later today, or done for today */
 function timeUp(){if(!buildOver)return false;say(w(MORE()));return true}
 function timeShow(){const c=$('buildClock');if(!timeOn()||!S||!S.today){c.hidden=true;$('timeBar').hidden=true;return}const left=R.buildLeft(S);
-  c.hidden=buildOver;c.textContent=w('time.chip',{time:timeFmt(left)});$('timeBar').hidden=!buildOver;$('timeWords').textContent=w(QS.get('more')==='1'?'time.moreBar':'time.bar')}
+  c.hidden=buildOver;c.textContent=w('time.chip',{time:timeFmt(left)});$('timeBar').hidden=!buildOver;$('timeWords').textContent=w(QS.get('more')==='1'?'time.moreBar':'time.bar')+' · '+w('time.walk',{time:timeFmt(walkLeft)})}
 function timeOver(quiet){if(buildOver)return;buildOver=true;tool='walk';pending=null;save();timeShow();draw();if(!quiet)say(w(MORE()),true)}
-function timeStep(){if(!timeOn()||!S||!S.today){timeShow();return}const now=performance.now(),dt=buildTick?Math.min(2,(now-buildTick)/1000):0;buildTick=now;
+function timeStep(){const now=performance.now(),dt=buildTick?Math.min(2,(now-buildTick)/1000):0;buildTick=now;
+  if(LIVE&&!TOUCH&&buildOver&&!document.hidden&&walkLeft>0){walkLeft=Math.max(0,walkLeft-dt);if(!walkLeft)timeClose()}   /* counts during Show me too */
+  if(!timeOn()||!S||!S.today){timeShow();return}
   if(document.hidden||buildOver){timeShow();return}const left=R.spendBuild(S,dt);
   if(left<=30&&!buildSaid&&left>0){buildSaid=true;say(w('time.soon'))}
   if(left<=0)timeOver();else{timeShow();if(Math.floor(left)%5===0)save()}}

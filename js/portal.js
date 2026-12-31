@@ -310,7 +310,7 @@ export function createPortal(ctx) {
     return `<p>For every child. A visit opens once their jobs are done.</p>
       ${VISIT_ROWS.map(([id, icon, name, lo, hi]) => `<div class="job-row-edit"><span class="ji">${icon}</span><b>${name}</b>
         <span class="stepper"><button data-visit="${id}" data-by="-1" ${v[id] <= lo ? 'disabled' : ''} aria-label="Fewer">−</button><b>${v[id]}</b><button data-visit="${id}" data-by="1" ${v[id] >= hi ? 'disabled' : ''} aria-label="More">+</button></span></div>`).join('')}
-      <p class="pf-note">Visits are at least an hour apart, and the last one opens after lunch (12:30 pm). With only one visit a day, it can be any time. The 1-minute morning building is extra and does not use up a visit. Opening the farm or building from here does not use one up either.</p>`;
+      <p class="pf-note">A farm or building visit starts an hour's break from both games, and the last one opens after lunch (12:30 pm). With only one visit a day, it can be any time. The 1-minute morning building is extra and does not use up a visit. Opening the farm or building from here does not use one up either.</p>`;
   }
 
   // 💾 Family backup (4 Dec 2026): deleting the app from the home screen deletes everything in it, so save a file to Files.

@@ -2,6 +2,17 @@
 
 Older history (before 28 Dec 2026) is in `docs/STATUS-history.md`. Working on Rock World? Read `docs/rock-world/README.md` first: it says which small file to open.
 
+Updated 1 Jan 2027 (app v112, built 31 Dec, pushed 1 Jan after Joel's "yes"; Joel to check on the iPad).
+
+### ⏳🐢 Joel's voice notes of 31 Dec (v112, live)
+- **Screen time holds:** a farm or building visit now starts the hour's break for BOTH games (before, closing one let a child open the other straight away). Claude's reading of "they can get straight back into it": Joel to confirm. Earned extra visits still open straight away.
+- **Building:** when time is up they can walk for 1 more minute, then it closes by itself (also the morning minute and grown-up visits). `WALK_SECS` in world-touch.js.
+- **Sounding out:** Heart now says each sound on its own, then the whole word. Sounds: `books/sounds.json` (`tools/voice/book-sounds.py`); which sounds each word uses: `books/sound-says.js`; check with `node tools/voice/check-sounds.mjs` (**a new book needs its words added there**). The old slow whole-word recordings are gone. **Not checked by ear:** sample in `docs/sounding-out-sample.mp3` (shed, big, plum, spaghetti, Josie, grass).
+- **Speed, honestly:** the app already lit a correct word within about 2 ms of the iPad reporting it. The rest of the delay is the iPad's own listening, which the app can't speed up, so 500% was not reached. Shorter waits: help card 5 → 3.5 s (first word 8 → 6 s), sounds said 7 → 5 s, last little word 0.9 → 0.5 s, page turn 1.1 → 0.6 s, microphone restart 0.2 → 0.04 s.
+- **Missed words:** fixed a bug that could throw away a word said just after listening restarted; a longer word with one letter off now counts (test: 196 of 196 such guesses accepted, was 75); the iPad's other guesses are all checked. Trade-off: a slightly wrong reading of a long word can pass.
+- **Full screen note (30 Dec, cut off):** taken to be what v111 already did (⛶ Full screen, 🎛️ My screen, old game removed). Old design try-outs (docs/concept-art, docs/rock-test, try-out pages, mic-test) are still in the folder; the app never loads them.
+- **Tested** on localhost with pretend children and a pretend microphone: walk-out and closing, the break across both games, all 698 book words, sounding-out order, 97 rule checks, 26 page checks. **Not tried:** the real iPad, a child's real voice.
+
 Updated 30 Dec 2026 (app v111, pushed 30 Dec after Joel's "Yes, go live"; Joel to check on the iPad).
 
 ### ⛶ More room to build, and a clean-up (30 Dec 2026, v111, live)
