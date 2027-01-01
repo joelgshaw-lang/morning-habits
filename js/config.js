@@ -14,6 +14,13 @@ export const NEW_JOBS = {
   eliana: [{ id: 'spelling', name: 'Spelling drills', icon: '🔤', type: 'practice', minutes: 5, say: '' }],
 };
 
+// 🧺 Washing and folding (1 Jan 2027, Joel, from the family talk): one child a day, taking turns. A usual morning job.
+export const FOLDING_JOB = { id: 'folding', name: 'Washing and folding', icon: '🧺' };
+export const FOLDING_ORDER = ['eliana', 'annabelle', 'judah'];
+// 🥣 Breakfast question (1 Jan 2027, Joel): jobs come first. Asked when the morning jobs are done, then "Are you being honest?".
+// The first 3 "yes, I ate first" answers are warnings; from the 4th on, no coins that day.
+export const BREAKFAST_WARNINGS = 3;
+
 const baseHabits = (chore) => [
   { id: 'bed', name: 'Make bed', icon: '🛏️' },
   { id: 'pray', name: 'Pray', icon: '🙏', type: 'timer' },

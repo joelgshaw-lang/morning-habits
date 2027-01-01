@@ -90,7 +90,8 @@ export function createPortal(ctx) {
           <button class="gk-open" data-kid="${k.id}"><span class="gk-av">${k.avatar}</span><b>${esc(k.name)}</b>
             <span class="gk-coins">🪙 <span data-coins-of="${k.id}">${ctx.coinsOf(k.id)}</span></span><span class="gk-more">Open ›</span></button>
           <div class="gk-list">${waitingSection(k, true)}${ctx.quickSection(k)}
-            ${asked ? `<div class="gk-note">🔔 Asked ${asked}× today</div>` : ''}</div>
+            ${asked ? `<div class="gk-note">🔔 Asked ${asked}× today</div>` : ''}
+            ${state.days[k.id]?.breakfast?.ate ? `<div class="gk-note">🥣 Ate breakfast before jobs: ${state.days[k.id].breakfast.noCoins ? 'no coins today' : `warning ${state.days[k.id].breakfast.n} of 3`}</div>` : ''}</div>
         </div>`;
       }).join('')}</div>${practiceSection()}`;
   }

@@ -2,6 +2,13 @@
 
 Older history (before 28 Dec 2026) is in `docs/STATUS-history.md`. Working on Rock World? Read `docs/rock-world/README.md` first: it says which small file to open.
 
+Updated 1 Jan 2027 (app v113, put live the same day: Joel's standing "just put it live").
+
+### 🥣🧺 Breakfast question and folding turns (1 Jan 2027, v113, live)
+- **Breakfast (Joel):** when a child's morning jobs are all done, their column asks "Did you eat breakfast before your jobs were finished?", then "Are you being honest?". "Yes" 1 to 3 times is a warning; from the 4th on, no coins that day (stars still count). The count never resets (Claude's reading: Joel to say if it should). Farm stays shut until answered. Not asked on the night screen. Grown-ups see a yes on the portal card. `d.breakfast`, `BREAKFAST_WARNINGS`.
+- **Washing and folding:** one child a day in turn (Eliana, Annabelle, Judah), a hold-to-tick morning job. `morningJobs()` in family.js, `settings.folding`. Starts on the first day nobody has begun. Not shown in the portal's job list.
+- **Tested** on localhost with pretend data: the question, answering again, warning 1, the 4th time taking the day to 0 coins, the turns. Not tried: the real iPad, the new recordings by ear, the portal line.
+
 Updated 1 Jan 2027 (app v112, built 31 Dec, pushed 1 Jan after Joel's "yes"; Joel to check on the iPad).
 
 ### ⏳🐢 Joel's voice notes of 31 Dec (v112, live)

@@ -1,7 +1,7 @@
 import { openDB, kvGet, kvSet, dayGet, dayPut, dayDelete, dayAll } from './db.js';
 import * as clock from './clock.js';
-import { DEFAULT_SETTINGS, NEW_JOBS, GROWN_PIN, BREATHS_PER_DAY, BREATH_MS } from './config.js';
-import { summarize, startOffer, startCoins, fmtMinutes, nightFinishedAt, morningStart, houseJobsFor, planFor, COINS, STARS, EXTRAS_DAY_CAP, startByMs, bedtimeBonus, practiceMs } from './family.js';
+import { DEFAULT_SETTINGS, NEW_JOBS, GROWN_PIN, BREATHS_PER_DAY, BREATH_MS, FOLDING_ORDER, BREAKFAST_WARNINGS } from './config.js';
+import { summarize, startOffer, startCoins, fmtMinutes, nightFinishedAt, morningStart, houseJobsFor, planFor, COINS, STARS, EXTRAS_DAY_CAP, startByMs, bedtimeBonus, practiceMs, morningJobs } from './family.js';
 import { createPortal } from './portal.js';
 import { markFresh, onlineWaiting, startAutoSave } from './backup.js';
 import { createQuick } from './quick.js';
@@ -63,7 +63,7 @@ const todayKey = () => clock.dayKey(clock.now(), state.settings.dayStartHour);
 // Three routines per child: morning (timed), extra chores (any time), night (timed).
 // An extra chore that's already in the child's own routine (Eliana's trash) is left out.
 // Night = after-dinner house jobs (allocated by a grown-up), then the bedtime list.
-const listFor = (k, r) => (r === 'morning' ? k.habits : r === 'night' ? [...houseJobsFor(state.settings, k), ...k.nightHabits]
+const listFor = (k, r) => (r === 'morning' ? morningJobs(state.settings, k, todayKey()) : r === 'night' ? [...houseJobsFor(state.settings, k), ...k.nightHabits]
   : state.settings.extraChores.filter((c) => ![...k.habits, ...k.nightHabits].some((h) => h.id === c.id)));
 const isHouseJob = (h) => /^h-/.test(h?.id || '') || !!h?.house;
 const mapFor = (day, r) => (r === 'morning' ? day.done : r === 'night' ? day.nightDone : day.extras);
@@ -90,7 +90,7 @@ async function loadDay(kidId) {
   rec.fruit ||= []; // Fruit Tree: moments planted
   rec.nightDone ||= {};
   rec.extras ||= {};
-  rec.plan = planFor(state.settings, kid(kidId)); // today follows the current jobs; saved with the day
+  rec.plan = planFor(state.settings, kid(kidId), rec.dayKey); // today follows the current jobs; saved with the day
   return rec;
 }
 
@@ -613,6 +613,7 @@ async function askKidCode(id, why = 'to open your farm') {
 // Night: closed. Night ends with "🌙 Going up!", not the farm.
 function farmLocked(k, d) {
   const r = defaultTab();
+  if (r !== 'night' && breakfastDue(k, d)) return true;
   const morningDone = doneCount(k, d, 'morning') === listFor(k, 'morning').length;
   if (r === 'morning') return !morningDone;
   if (r === 'extras') return !morningDone && !Object.keys(d.extras).length;
@@ -744,6 +745,57 @@ async function openReminders() {
     draw();
   });
   await draw();
+}
+
+// ---------- 🥣 breakfast before jobs? (1 Jan 2027, Joel) ----------
+// Asked on the child's own column once their morning jobs are done: the question, then "Are you being honest?".
+// Saved on the day as d.breakfast = { ate, t, n, noCoins }. n counts the "yes" days so far.
+const bfAnswer = {};   // kidId -> { ate } while "Are you being honest?" is showing
+const BF_ASK = 'Did you eat breakfast before your jobs were finished?';
+const BF_HONEST = 'Are you being honest? God loves the truth.';
+
+function breakfastDue(k, d) {
+  const from = state.settings.breakfastFrom;
+  if (!from || !d || d.dayKey < from || d.breakfast) return false;
+  const list = listFor(k, 'morning');
+  return list.length > 0 && doneCount(k, d, 'morning') === list.length;
+}
+
+function breakfastHTML(k) {
+  const a = bfAnswer[k.id];
+  return `<div class="all-done-card bf-card"><div><div class="big">${a ? '🤝' : '🥣'}</div>
+    <h2>${a ? 'Are you being honest?' : 'Did you eat breakfast before your jobs were finished?'}</h2>
+    ${a ? `<p>You said: <b>${a.ate ? 'Yes, I ate first' : 'No, jobs first'}</b></p>
+      <button class="farm-btn" data-action="bf-sure">Yes, that's the truth</button>
+      <button class="farm-btn" data-action="bf-again">Answer again</button>`
+    : `<button class="farm-btn" data-action="bf-no">No, jobs first</button>
+      <button class="farm-btn" data-action="bf-yes">Yes, I ate first</button>`}
+    <button class="farm-btn small" data-action="bf-hear" aria-label="Read it to me">🔊</button></div></div>`;
+}
+
+async function breakfast(id, action) {
+  const k = kid(id);
+  const d = state.days[id];
+  if (!d || !breakfastDue(k, d)) return;
+  state.lastTouch = Date.now();
+  unlockAudio();
+  if (action === 'bf-hear') return speak(bfAnswer[id] ? BF_HONEST : BF_ASK, true);
+  if (action === 'bf-yes' || action === 'bf-no') { bfAnswer[id] = { ate: action === 'bf-yes' }; speak(BF_HONEST, true); return renderKid(); }
+  if (action === 'bf-again' || !bfAnswer[id]) { delete bfAnswer[id]; speak(BF_ASK, true); return renderKid(); }
+  const { ate } = bfAnswer[id];
+  delete bfAnswer[id];
+  const earlier = (await dayAll()).filter((x) => x.kidId === id && x.dayKey < d.dayKey && x.breakfast?.ate).length;
+  const n = ate ? earlier + 1 : 0;
+  d.breakfast = { ate, t: clock.now().toISOString(), n, noCoins: n > BREAKFAST_WARNINGS };
+  d.log.push({ t: d.breakfast.t, action: ate ? 'breakfast-first' : 'jobs-first' });
+  await dayPut(d);
+  await refreshSummary();
+  renderKid();
+  const line = !ate ? 'Great job! Jobs first. Thank you for telling the truth.'
+    : d.breakfast.noCoins ? 'Thank you for telling the truth. No coins today. Tomorrow is a fresh start.'
+    : `Thank you for being honest. That is warning ${n} of ${BREAKFAST_WARNINGS}. Next time, jobs first.`;
+  speak(line, true);
+  toast(`🥣 ${esc(line)}`);
 }
 
 // ---------- extra jobs: a child claims one, a grown-up confirms it ----------
@@ -1303,8 +1355,11 @@ function columnHTML(k, d, r) {
   if (!gamesOff(k.id) && rockLateOpen(d, r)) main = '<button class="farm-open rock-touch" data-action="rock-touch-late">🏰 Your morning pieces <small>1 minute</small></button>' + main;   // (26 Nov 2026, round 2)
   if (r !== 'extras') main += askedNoteHTML(d, r);
   const left = visitsLeft(k.id);
+  // 🥣 The breakfast question takes the column until it is answered (the keyboard finishes counting first).
+  const asking = r !== 'night' && breakfastDue(k, d) && !listFor(k, 'morning').some((h) => d.practice?.[h.id]?.start);
+  if (asking) main = breakfastHTML(k);
   const farmBtn = gamesOff(k.id) ? '' : farmLocked(k, d)
-    ? `<div class="farm-lock">${farmLockText()}</div>`
+    ? `<div class="farm-lock">${(r !== 'night' && breakfastDue(k, d) ? '🥣 Answer first' : farmLockText())}</div>`
     : left > 0
       ? `<button class="farm-open" data-action="open-farm">🐔 My farm <small>${farmWaitText(k.id) || `${left} left today`}</small></button>`
       : '<div class="farm-lock">🌙 Farm again tomorrow</div>';
@@ -1315,7 +1370,7 @@ function columnHTML(k, d, r) {
       : '<div class="farm-lock rock-visit">🌙 Build again tomorrow</div>';
   // 🍓 Fruit time: only after this child's "Ready, set, go!" (it never blocks the start), with a free "Not today".
   // (At night the fruit question is part of "Going up!".)
-  const fruitRow = r === 'morning' && !notStarted ? fruitTileHTML(k) : '';
+  const fruitRow = r === 'morning' && !notStarted && !asking ? fruitTileHTML(k) : '';
   const breaths = d.breaths || 0;
   const showCoins = (state.coinShow[k.id] || 0) > Date.now();
   return `
@@ -1328,7 +1383,7 @@ function columnHTML(k, d, r) {
       </div>
       <div class="col-main">${main}</div>
       ${fruitRow}
-      ${moreBtnHTML(k, d, r)}
+      ${asking ? '' : moreBtnHTML(k, d, r)}
       ${r === 'night' && d.wentUp ? '' : ask.btnHTML(k)}
       ${r === 'extras' ? `<div class="col-farm-line">${farm.tallyHTML(k.id)}<span class="col-goal">${farm.goalText(k.id, coinsOf(k.id))}</span></div>` : ''}
       ${rockBtn ? `<div class="col-play">${rockBtn}${farmBtn.replace('🐔 My farm', '<span>🐔 My farm</span>')}</div>` : ''}
@@ -1557,7 +1612,8 @@ function afterDone(id, habitId, allowUndo, r = 'morning') {
     state.autoHomeAt = Date.now() + FOCUS_HOME_MS;
   } else if (all) {
     pop(true);
-    speakFor(id, `${h.name}, done! You finished everything. Amazing!`);
+    if (r === 'morning' && breakfastDue(k, d)) speak(`${h.name}, done! ${BF_ASK}`, true);
+    else speakFor(id, `${h.name}, done! You finished everything. Amazing!`);
     allDoneMoment(k, r);
     state.autoHomeAt = Date.now() + ALL_DONE_HOME_MS;
   } else {
@@ -2231,6 +2287,7 @@ document.addEventListener('click', async (e) => {
     case 'start-night': return startNight();
     case 'home': return goHome();
     case 'go': return readySetGo();
+    case 'bf-yes': case 'bf-no': case 'bf-sure': case 'bf-again': case 'bf-hear': return breakfast(col.dataset.col, a);
     case 'fruit-time': unlockAudio(); return openFruitTime(kid());
     case 'more': return openMore(kid().id);
     case 'ask-spell': unlockAudio(); state.lastTouch = Date.now(); return ask.open(kid().id);
@@ -2345,6 +2402,18 @@ async function addNewJobs() {
   if (changed) await kvSet('settings', s);
 }
 
+// 🧺🥣 Washing and folding turns and the breakfast question start on the first day nobody has begun yet.
+async function startNewAsks() {
+  const s = state.settings;
+  if (s.folding && s.breakfastFrom) return;
+  const today = await Promise.all(s.kids.map((k) => dayGet(`${todayKey()}|${k.id}`)));
+  const begun = today.some((d) => d && (d.startedAt || Object.keys(d.done || {}).length));
+  const from = begun ? clock.dayKey(new Date(clock.now().getTime() + 86400000), s.dayStartHour) : todayKey();
+  s.folding ||= { from, order: [...FOLDING_ORDER] };
+  s.breakfastFrom ||= from;
+  await kvSet('settings', s);
+}
+
 async function init() {
   await openDB();
   const saved = await kvGet('settings');
@@ -2356,6 +2425,7 @@ async function init() {
   if (!state.settings.elianaBack) { state.settings.noGames = state.settings.noGames.filter((x) => x !== 'eliana'); state.settings.elianaBack = '2026-12-09'; }
   await kvSet('settings', state.settings);
   await addNewJobs();
+  await startNewAsks();
   state.prefs = (await kvGet('prefs')) || { readAloud: {} };
   await initFruit({ kids: state.settings.kids, dayStartHour: state.settings.dayStartHour, onChange: () => { if (!state.farmKid) renderKid(); } });
   // ?dev=0 turns dev mode off. ?dev=1 turns it on only after the grown-up PIN (asked once the board shows).

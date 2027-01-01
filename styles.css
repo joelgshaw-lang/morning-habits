@@ -1561,3 +1561,9 @@ button.w2-it { pointer-events: auto; cursor: pointer; }
 .rd-check.ready { background: #bbf7d0; color: #14532d; }
 .rd-screen .rd-past { font-size: 18px; }
 .rd-in { width: 100%; box-sizing: border-box; min-height: 56px; margin: 10px 0; padding: 0 14px; border: 2px solid #d1d5db; border-radius: 14px; font: inherit; font-size: 22px; }
+
+/* 🥣 breakfast question */
+.col .bf-card .big { font-size: 64px; animation: none; }
+.col .bf-card h2 { font-size: 24px; padding: 0 10px; margin-bottom: 6px; }
+.bf-card .farm-btn { display: block; width: calc(100% - 24px); margin: 8px auto; }
+.bf-card .farm-btn.small { width: auto; }

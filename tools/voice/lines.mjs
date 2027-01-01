@@ -54,6 +54,9 @@ for (const n of range(1, 100)) piece(`${n} more coin${s1(n)}`);
 for (const n of range(1, 60)) piece(`${n} block${s1(n)}`);
 
 // ---- the board (js/app.js) ----
+const BF = ['Did you eat breakfast before your jobs were finished?', 'Are you being honest? God loves the truth.'];
+line(BF, 'Great job! Jobs first. Thank you for telling the truth.', 'Thank you for telling the truth. No coins today. Tomorrow is a fresh start.',
+  range(1, 3).map((n) => `Thank you for being honest. That is warning ${n} of 3. Next time, jobs first.`), 'Washing and folding, done!', 'Washing and folding');
 line('Reading paused.', 'Happy reading! 5 more minutes for an extra visit.', '30 seconds left.', 'Read aloud is on.', 'Voice on.', 'Amen!', 'Try again, you can do it.',
   'Amen! Prayer done. Well done.', 'Hold your finger down to finish.', 'Ready', 'Set', 'GO!', 'Every job still earns a star.', 'Now do your jobs before anyone has to ask!',
   "Dinner's finished! Race to your night jobs. Start quickly for more coins!", 'A grown-up can open it again with the PIN.', 'You have one more farm visit today.', 'See your animals tomorrow!',

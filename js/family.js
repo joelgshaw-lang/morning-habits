@@ -3,6 +3,8 @@
 
 // Balanced with a simulation (see docs/farm-economy.md): a keen child earns ~46 coins a day,
 // an average one ~35, a forgetful one ~24, so each farm stage takes one to three weeks.
+import { FOLDING_JOB } from './config.js';
+
 export const COINS = {
   morningOnTime: 2, // each morning job done by the end of the morning window…
   morningLate: 1,   // …or later that day
@@ -29,6 +31,16 @@ export const COINS = {
 export const EXTRAS_DAY_CAP = 20;
 // ⭐ Job stars (30 Dec 2026, Joel): a usual job is 1, an extra job is 3 times that, and every 5 extra minutes of reading checked off is 1.
 export const STARS = { extraJob: 3, readMore: 1 };
+
+// A child's morning jobs on one day: their usual list, plus washing and folding when it is their turn.
+export function morningJobs(settings, kid, key) {
+  const f = settings.folding;
+  if (!f || !key || key < f.from) return kid.habits;
+  const [y, m, d] = key.split('-').map(Number);
+  const [fy, fm, fd] = f.from.split('-').map(Number);
+  const turn = Math.round((Date.UTC(y, m - 1, d) - Date.UTC(fy, fm - 1, fd)) / 86400000);
+  return f.order[turn % f.order.length] === kid.id ? [...kid.habits, FOLDING_JOB] : kid.habits;
+}
 
 // Which set of rules a day follows. Saved on each day's plan, so days from before these rules
 // (16 Nov 2026) keep the coins they earned at the time, and nobody's coins drop below what they've spent.
@@ -83,9 +95,9 @@ export function houseJobsFor(settings, kid) {
 // Minutes practised so far: { acc: ms already counted, start: ms when the timer was last started, or null when paused }.
 export const practiceMs = (p) => (p ? (p.acc || 0) + (p.start ? Date.now() - p.start : 0) : 0);
 
-export function planFor(settings, kid) {
+export function planFor(settings, kid, key) {
   return {
-    habits: kid.habits.map((h) => (h.bonusTo ? { id: h.id, minutes: h.minutes, bonusTo: h.bonusTo } : { id: h.id })),
+    habits: morningJobs(settings, kid, key).map((h) => (h.bonusTo ? { id: h.id, minutes: h.minutes, bonusTo: h.bonusTo } : { id: h.id })),
     house: houseJobsFor(settings, kid).map((h) => ({ id: h.id, coins: h.coins || 2 })),
     bedtime: kid.nightHabits.map((h) => ({ id: h.id })),
     extras: Object.fromEntries(settings.extraChores.map((c) => [c.id, c.coins || 2])),
@@ -95,7 +107,7 @@ export function planFor(settings, kid) {
     rules: RULES_VERSION,
   };
 }
-const planOf = (settings, kid, day) => day?.plan || planFor(settings, kid);
+const planOf = (settings, kid, day) => day?.plan || planFor(settings, kid, day?.dayKey);
 
 // When a child's last after-dinner house job was ticked (the part "Start night chores" times), or null.
 export function nightFinishedAt(settings, kid, day) {
@@ -213,6 +225,8 @@ function dayCoins(settings, kid, day, fam) {
   // The day never goes below zero.
   const total = items.reduce((a, b) => a + b.coins, 0);
   if (total < 0) items.push({ coins: -total, why: 'A day never goes below zero' });
+  // 🥣 Ate breakfast before the jobs, after the warnings ran out: no coins that day (stars still count).
+  if (day.breakfast?.noCoins && total > 0) items.push({ coins: -total, why: 'Breakfast before jobs: no coins today' });
   return items;
 }
 
