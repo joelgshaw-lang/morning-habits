@@ -300,12 +300,15 @@ export function summarize(settings, days, dinners, today) {
   const fam = familyNights(settings, byDay, dinners);
   const coins = {};
   const stars = {};
+  const extras = {};   // every extra job each child has ever done (the farm counts them to bring an escaped animal home)
   const todayCoins = {};
   const streak = {};
   for (const k of settings.kids) {
     coins[k.id] = 0;
     stars[k.id] = 0;
+    extras[k.id] = 0;
     for (const key of Object.keys(byDay)) {
+      extras[k.id] += Object.keys(byDay[key][k.id]?.extras || {}).length;
       stars[k.id] += dayStars(settings, k, byDay[key][k.id]);
       const items = dayCoins(settings, k, byDay[key][k.id], fam[key]);
       const sum = items.reduce((a, b) => a + b.coins, 0);
@@ -318,7 +321,7 @@ export function summarize(settings, days, dinners, today) {
     while (dayComplete(settings, k, byDay[key]?.[k.id])) { n++; key = addDays(key, -1); }
     streak[k.id] = n;
   }
-  return { coins, stars, todayCoins, streak, family: fam[today] };
+  return { coins, stars, extras, todayCoins, streak, family: fam[today] };
 }
 
 export function fmtMinutes(msVal) {

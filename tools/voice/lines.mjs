@@ -129,7 +129,7 @@ piece('When it grows up, it sells for', 'You need', 'You picked', Object.entries
 line(Object.values(STORM_HITS).map((h) => [`A big storm damaged your ${h}!`, `Lightning started a grass fire! The firefighters put it out and every animal is safe, but your ${h} got burnt.`]),
   'Rebuild it so your animals can settle down.', "Your animals are too unsettled to make anything until it's fixed.", 'Call the vet to make them better.', 'Call the vet to make it better.', 'A big storm blew your fence down! Fix the fence before the fox finds the gap.',
   'Heavy rain flooded the paddock!', 'Heavy rain flooded the paddock and washed away one garden bed!', 'Clean up the mud so your animals can get back to work.', range(1, 3).map((n) => [`Mice got into the feed shed and ate ${n} bags of feed!`, `A strong wind blew ${n} bags of feed away!`]),
-  '(A snake on your farm would chase them away.)', 'The neighbour brought it back. Say thank you with 10 coins.', 'Fix the fence to keep your animals safe.');
+  '(A snake on your farm would chase them away.)', 'Do 2 extra jobs to bring it home.', 'Do 2 more extra jobs to bring it home.', 'Do 1 more extra job to bring it home.', 'It is home the next time you open your farm!', 'Well done for doing your jobs.', animals.map((k) => `Your ${an(k)} came home!`), 'Fix the fence to keep your animals safe.');
 line([...src('js/farm.js').matchAll(/text: (?:'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)")/g)].map((m) => (m[1] ?? m[2]).replace(/\\(.)/g, '$1')));
 
 // selling, the shop and the little things to tap

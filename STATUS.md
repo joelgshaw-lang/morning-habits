@@ -2,12 +2,19 @@
 
 Older history (before 28 Dec 2026) is in `docs/STATUS-history.md`. Working on Rock World? Read `docs/rock-world/README.md` first: it says which small file to open.
 
+Updated 2 Jan 2027 (app v117, put live the same day: both asked for by Joel).
+
+### 🌀🚪 A rare cyclone, and an escaped animal they win back with jobs (2 Jan 2027, v117, live)
+- **Cyclone (Joel: "Yes, add a rare disaster"):** about once every two months it takes every coin a child has. Animals, buildings and stars are safe. Never in the first 30 days on a farm after this update (so none before about 1 Feb 2027), never twice within 30 days, only with 100 coins or more, never while another repair is waiting. All three children get it. `rollCyclone` and the `CYCLONE_` numbers in farm.js.
+- **Escape (Joel: "an animal has escaped. But they have to do some chores to get them back"):** the animal is gone from the farm until the child does 2 more extra jobs (Claude's number, `ESCAPE_JOBS`), then it is home the next time they open the farm. Replaces the old "pay 10 coins" escape, and comes up a little more often. Any healthy grown animal except the named friends and the dinosaur, and only if at least 2 animals stay behind. It is kept safe inside `f.trouble` (`away`) and keeps its place. Morning and night jobs don't count, only extra jobs (`extras` in `summarize`, family.js).
+- **Tested** on localhost: thousands of pretend days for how often and how much, and both on the farm screen. **Not tried:** the real iPad, the new recordings by ear.
+
 Updated 2 Jan 2027 (app v116, put live the same day: Joel said yes to the numbers).
 
 ### 🔥 Fires, storms and the vet cost a share of their coins (2 Jan 2027, v116, live)
 - **Joel (1 Jan note, then "Yes, use those"):** a fire takes 40% of the child's coins, a storm 20%, the vet 10%, rounded to 5 and never less than the old cost. With 600 coins: 240, 120, 60.
 - **How:** worked out once, when the farm is opened after it happens, so spending first doesn't make it cheaper (`TROUBLE_SHARE`, `priceTrouble` in farm.js). Troubles already waiting keep their old price.
-- **Not changed:** flood 15, heatwave 10, animal got out 10, fence repair 10. Nothing takes them down to 0 yet: Joel to say how often, if he wants it.
+- **Not changed:** flood 15, heatwave 10, fence repair 10.
 - **Tested** on localhost: 20,000 pretend days at four coin amounts, and paying for a fire and a vet on the farm screen. **Not tried:** the real iPad.
 
 Updated 2 Jan 2027 (app v115, put live the same day: Joel's standing "just put it live").
@@ -20,7 +27,7 @@ Updated 2 Jan 2027 (app v115, put live the same day: Joel's standing "just put i
 - **Tested** on localhost with pretend farms, both ways up: locked at stage 1, buying, hatching, tapping, hungry, sick, sleepy, growing up, one only, selling and bringing back, old animals kept. **Not tried:** the real iPad, the new recordings by ear.
 
 ### 📝 Joel's dictated notes, 20 Dec to 2 Jan: what is left (checked 2 Jan)
-- **Farm costs (1 Jan note):** done in v116, apart from "sometimes down to 0".
+- **Farm costs (1 Jan note):** done in v116, and "sometimes down to 0" in v117.
 - **Motivation and coins (24 Dec note), big:** look at why they don't do extra jobs, too many coins, longer-term goals. Only the 3 stars for an extra job (v107) has been done.
 - **Unclear (30 Dec note):** a "was there anything else?" honesty question before building, and something "for Eliana" (the note cuts off). Not built.
 - **To confirm:** 2 building visits a day (27 Dec note) was Claude's guess.

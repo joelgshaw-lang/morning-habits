@@ -245,7 +245,9 @@ export function freshFarm(today) {
 
 export const grown = (a) => a.growth >= KINDS[a.type].grow;
 const capOf = (f) => { const c = f.built.barn ? { small: 14, sheep: 4, pig: 4, cow: 3, dino: 2, turkey: 6 } : { small: 8, sheep: 2, pig: 2, cow: 1, dino: 1, turkey: 3 }; if (f.built.coop) c.small += 4; return c; };
-const countOf = (f, group) => f.animals.filter((a) => (group === 'small' ? KINDS[a.type].small : a.type === group)).length;
+// Animals on the farm, plus one that got out and is coming home (it keeps its place).
+const penned = (f) => [...f.animals, ...(f.trouble || []).filter((t) => t.away).map((t) => t.away)];
+const countOf = (f, group) => penned(f).filter((a) => (group === 'small' ? KINDS[a.type].small : a.type === group)).length;
 const roomFor = (f, type) => {
   const k = KINDS[type];
   // New friends: one of each, and sea creatures only live in the rock pool.
@@ -283,6 +285,39 @@ export function priceTrouble(f, coins) {
   return fresh.length > 0;
 }
 
+// 2 Jan 2027 (Joel: "an animal has escaped. But they have to do some chores to get them back"): the animal is away until the child
+// has done ESCAPE_JOBS more extra jobs, then it is home the next time they open the farm. jobs = every extra job they have ever done.
+const ESCAPE_JOBS = 2;
+export const jobsLeft = (t, jobs) => Math.max(0, ESCAPE_JOBS - (jobs - (t.from ?? jobs)));
+export function comeHome(f, jobs, own = true) {
+  let changed = false;
+  for (const t of (f.trouble || []).filter((x) => x.away)) {
+    if (t.from == null) { t.from = jobs; changed = true; continue; }
+    if (!own || jobsLeft(t, jobs)) continue;
+    f.trouble = f.trouble.filter((x) => x !== t);
+    f.animals.push(t.away);
+    f.events.push({ icon: '💛', text: `Your ${KINDS[t.away.type].name.toLowerCase()} came home! Well done for doing your jobs.` });
+    changed = true;
+  }
+  return changed;
+}
+
+// 2 Jan 2027 (Joel: "Yes, add a rare disaster"): about once every two months a cyclone takes every coin they have. Animals, buildings
+// and stars are safe. Never in the first 30 days, never within 30 days of the last one, never while something else waits to be fixed, and only
+// when they have 100 coins or more. Rolled once a day, for each day since the last roll (up to 14).
+const CYCLONE_GAP = 30, CYCLONE_CHANCE = 1 / 30, CYCLONE_COINS = 100;
+export function rollCyclone(f, day, coins) {
+  if (f.cycloneDay == null) { f.cycloneDay = day; f.cycloneRoll = day; return true; }
+  const days = Math.min(14, day - f.cycloneRoll, day - f.cycloneDay - CYCLONE_GAP);
+  if (day <= f.cycloneRoll) return false;
+  f.cycloneRoll = day;
+  if (days <= 0 || coins < CYCLONE_COINS || f.troubleDay === day || f.trouble?.length || Math.random() >= 1 - (1 - CYCLONE_CHANCE) ** days) return true;
+  f.cycloneDay = day;
+  f.spent += coins;
+  f.events.push({ icon: '🌀', text: 'A huge cyclone hit your farm! Every animal is safe. Fixing everything took all of your coins. Every job you do earns more.' });
+  return true;
+}
+
 function rollTrouble(f, day) {
   f.trouble ||= [];
   if (f.trouble.length >= 2 || f.animals.length < 2) return null;
@@ -301,8 +336,9 @@ function rollTrouble(f, day) {
   if (hits.length) choices.push(['fire', 1]);
   if (f.animals.filter((a) => grown(a)).length >= 3 && !f.trouble.some((t) => t.kind === 'heat')) choices.push(['heat', 1]);
   if (f.feedPacks >= 2 && !hasGrown(f, 'snake')) choices.push(['mice', 1]);   // a grown snake keeps the mice away
-  const roamers = f.animals.filter((a) => grown(a) && ['sheep', 'cow', 'pig'].includes(a.type));
-  if (roamers.length && !f.trouble.some((t) => t.kind === 'escape')) choices.push(['escape', 1]);
+  // An animal gets out (2 Jan 2027, Joel): any healthy grown animal apart from the named friends and the dinosaur, if 2 stay behind.
+  const roamers = f.animals.filter((a) => grown(a) && !a.sick && !KINDS[a.type].group && a.type !== 'dino');
+  if (roamers.length && f.animals.length >= 3 && !f.trouble.some((t) => t.kind === 'escape')) choices.push(['escape', 2]);
   let r = Math.random() * choices.reduce((n, c) => n + c[1], 0);
   const kind = (choices.find((c) => (r -= c[1]) < 0) || choices[0] || [])[0];
   if (!kind) return null;
@@ -351,8 +387,9 @@ function rollTrouble(f, day) {
   }
   if (kind === 'escape') {
     const a = roamers[rnd(roamers.length)];
-    f.trouble.push({ id, kind, icon: '🚪', name: `Thank the neighbour for your ${KINDS[a.type].name.toLowerCase()}`, cost: 10 });
-    return { icon: '🚪', text: `Your ${KINDS[a.type].name.toLowerCase()} pushed the gate open and wandered next door! The neighbour brought it back. Say thank you with 10 coins.` };
+    f.animals = f.animals.filter((x) => x !== a);   // kept safe in the trouble until the jobs are done (comeHome)
+    f.trouble.push({ id, kind, icon: '🚪', name: `Your ${KINDS[a.type].name.toLowerCase()} got out`, cost: 0, away: a });
+    return { icon: '🚪', text: `Your ${KINDS[a.type].name.toLowerCase()} pushed the gate open and wandered next door! Do ${ESCAPE_JOBS} extra jobs to bring it home.` };
   }
   const blown = Math.min(3, f.feedPacks);
   f.feedPacks -= blown;
@@ -907,7 +944,7 @@ export function createFarm(ctx) {
     const rainbow = f.rainbowEggs || 0, rainbowRoom = roomFor(f, 'chicken');
     return `
       <div class="farm-coins">🪙 <b>${coins}</b> <span class="farm-stars">⭐ ${starsLeft(k.id)}</span></div>
-      ${troubleHTML(f, coins)}
+      ${troubleHTML(f, coins, ctx.extraJobs(k.id))}
       <button class="farm-btn shop" data-action="farm-shop">🛒 Shop</button>
       ${goalHTML(k, f, coins)}
       <div class="farm-level">
@@ -933,19 +970,26 @@ export function createFarm(ctx) {
       </div>`;
   }
 
+  const awayText = (t, jobs) => { const n = jobsLeft(t, jobs); return n ? `⭐ ${n} extra job${n === 1 ? '' : 's'}` : 'Coming home 💛'; };
   // "Needs fixing": each storm, flood or sick animal with its own Fix button.
-  function troubleHTML(f, coins) {
+  function troubleHTML(f, coins, jobs) {
     const list = f.trouble || [];
     if (!list.length) return '';
     return `<div class="farm-trouble">${list.map((t) => `
       <div class="trouble-row"><span>${t.icon} ${esc(t.name)}</span>
-        <button class="farm-btn small warn" data-action="farm-fix" data-t="${t.id}" ${coins < t.cost ? 'disabled' : ''}>Fix 🪙 ${t.cost}</button></div>`).join('')}</div>`;
+        <button class="farm-btn small warn" data-action="farm-fix" data-t="${t.id}" ${coins < t.cost ? 'disabled' : ''}>${t.away ? awayText(t, jobs) : `Fix 🪙 ${t.cost}`}</button></div>`).join('')}</div>`;
   }
 
   function fixTrouble(k, tid) {
     const f = farmOf(k.id);
     const t = (f.trouble || []).find((x) => x.id === tid);
     if (!t) return;
+    if (t.away) {
+      const n = jobsLeft(t, ctx.extraJobs(k.id));
+      const say = n ? `Do ${n} more extra job${n === 1 ? '' : 's'} to bring it home.` : 'It is home the next time you open your farm!';
+      ctx.speak(say, true);
+      return ctx.toast(`🚪 ${say}`);
+    }
     if (balance(k.id) < t.cost) {
       ctx.speak(`You need ${t.cost - balance(k.id)} more coins. Do some jobs to earn them!`, true);
       return ctx.toast(`🪙 You need ${t.cost - balance(k.id)} more coins.`);
@@ -979,7 +1023,7 @@ export function createFarm(ctx) {
 
   // The next thing worth saving for, so every coin feels like a step.
   function goalItem(f) {
-    const has = (t) => f.animals.some((a) => a.type === t);
+    const has = (t) => penned(f).some((a) => a.type === t);
     let id = 'egg';
     if (has('sheep') && !f.built.shears) id = 'shears';
     else if (has('cow') && !f.built.bottles) id = 'bottles';
@@ -1054,7 +1098,7 @@ export function createFarm(ctx) {
           ${f.gift ? '<button class="farm-btn feed" data-action="farm-gift">🎁 Open your gift egg!</button>' : ''}
           ${hungry ? `<button class="farm-btn feed" data-action="farm-feed">🌾 Feed ${plan.free ? `<small>${plan.free} free</small>` : ''} <small>🪙 ${plan.coins}</small></button>` : f.animals.length ? '<div class="mini-note">✓ Everyone is fed</div>' : ''}
           ${value ? `<button class="farm-btn sell" data-action="farm-sell">🧺 Sell for 🪙 ${value}</button>` : ''}
-          ${(f.trouble || []).map((t) => `<button class="farm-btn warn" data-action="farm-fix" data-t="${t.id}">${t.icon} ${esc(t.name)} 🪙 ${t.cost}</button>`).join('')}
+          ${(f.trouble || []).map((t) => `<button class="farm-btn warn" data-action="farm-fix" data-t="${t.id}">${t.icon} ${esc(t.name)} ${t.away ? awayText(t, ctx.extraJobs(k.id)) : `🪙 ${t.cost}`}</button>`).join('')}
           ${f.fenceDays <= 2 && f.animals.length ? `<button class="farm-btn warn" data-action="farm-buy" data-item="repair">🪵 Fix the fence 🪙 ${SHOP.find((x) => x.id === 'repair').price}</button>` : ''}
           ${it ? `<div class="farm-goal ${pct >= 1 ? 'ready' : ''}">
             <span>${pct >= 1 ? '✅' : 'Saving for'} ${it.icon} ${it.name}</span>
@@ -1826,7 +1870,11 @@ export function createFarm(ctx) {
   async function opened(k, { gift = true } = {}) {
     const f = farmOf(k.id);
     const caught = catchUp(f, today(), { gentle: isGentle(k.id) });
-    if (priceTrouble(f, balance(k.id)) || caught) { save(); ctx.renderKid(); }
+    const priced = priceTrouble(f, balance(k.id));
+    // Only on the child's own visit, so they are the one who sees it.
+    const own = !state.farmByGrown;
+    const moved = [comeHome(f, ctx.extraJobs(k.id), own), own && rollCyclone(f, dayNum(today()), balance(k.id))].some(Boolean);
+    if (priced || moved || caught) { save(); ctx.renderKid(); }
     mode.on = false; mode.sel = null; mode.asking = false; mode.full = false; mode.town = false;
     town.reset();   // a town or a visit left open by the last child never carries over
     pz.u = 1; pz.x = 0; pz.y = 0;

@@ -155,6 +155,7 @@ const farm = createFarm({
   speak: (...a) => speak(...a), unlockAudio: () => unlockAudio(), tone: (fn) => tone(fn), pop: (...a) => pop(...a),
   chime: () => chime(), burst: (...a) => burst(...a), toast: (h) => toast(h), renderKid: () => renderKid(), sessionText: () => sessionText(),
   stars: (id) => (state.sum?.stars?.[id] || 0) + (state.starAdjust || []).filter((a) => a.kidId === id).reduce((n, a) => n + a.n, 0), worked: (id) => workedToday(kid(id), state.days?.[id]),
+  extraJobs: (id) => state.sum?.extras?.[id] || 0,   // all the extra jobs this child has done (2 Jan 2027: brings an escaped animal home)
   askKidCode: (...a) => askKidCode(...a),   // 29 Nov 2026: trading at the market stall (the other child agrees with their code)
 });
 // "Your animals work as hard as you do": the farm only produces on days a routine is finished
