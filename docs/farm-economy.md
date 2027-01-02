@@ -17,6 +17,8 @@ Joel chose "both":
 
 Balanced with a simulation of three kinds of child (re-run on 18 Oct 2026 for the two-part night and grown-up-confirmed jobs). On 2 Nov 2026 Joel asked for more coins: bigger morning bonuses, eggs sell for 15, and animals can be sold. ⭐ Job stars still limit the big things, so jobs stay essential. The goal: something small and good happens every day, a new farm stage arrives every one to three weeks, and the farmhouse takes about two months.
 
+**2 Jan 2027 (v116):** a fire costs 40% of the child's coins, a storm 20%, the vet 10% (rounded to 5, never less than the old flat cost: fire 25 to 60, storm 15 to 40, vet 15 to 50). Flood, heatwave, escape and fence are still flat.
+
 ## Earning coins
 
 | Job | Coins |

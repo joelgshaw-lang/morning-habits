@@ -270,6 +270,19 @@ const STORM_COST = { coop: 20, barn: 40, house: 30, manor: 40, hive: 20, mill: 3
 const FLOOD_COST = 15;
 export const vetCost = (type) => (type === 'cow' || type === 'dino' || type === 'croc' || type === 'komodo' ? 50 : type === 'sheep' || type === 'pig' || KINDS[type].group ? 30 : 15);
 
+// 2 Jan 2027 (Joel: "it needs to be a graduated cost"; he said yes to these shares): a fire, a storm and the vet take a share of
+// the coins the child has, rounded to 5, and never less than the old flat cost. Worked out once, when the farm is next opened,
+// so spending coins first doesn't make it cheaper. Troubles already waiting before v116 keep their old price.
+const TROUBLE_SHARE = { fire: 0.4, storm: 0.2, sick: 0.1 };
+export function priceTrouble(f, coins) {
+  const fresh = (f.trouble || []).filter((t) => t.toPrice);
+  for (const t of fresh) {
+    t.cost = Math.max(t.cost, Math.round((coins * TROUBLE_SHARE[t.kind]) / 5) * 5);
+    delete t.toPrice;
+  }
+  return fresh.length > 0;
+}
+
 function rollTrouble(f, day) {
   f.trouble ||= [];
   if (f.trouble.length >= 2 || f.animals.length < 2) return null;
@@ -301,14 +314,14 @@ function rollTrouble(f, day) {
       return { icon: '⛈️', text: 'A big storm blew your fence down! Fix the fence before the fox finds the gap.' };
     }
     const hit = hits[rnd(hits.length)];
-    f.trouble.push({ id, kind, hit, icon: '⛈️', name: `Fix the ${STORM_HITS[hit]}`, cost: STORM_COST[hit] });
+    f.trouble.push({ id, kind, hit, icon: '⛈️', name: `Fix the ${STORM_HITS[hit]}`, cost: STORM_COST[hit], toPrice: true });
     return { icon: '⛈️', text: `A big storm damaged your ${STORM_HITS[hit]}! Your animals are too unsettled to make anything until it's fixed.` };
   }
   if (kind === 'sick') {
     const a = sickable[rnd(sickable.length)];
     a.sick = true;
     const nm = KINDS[a.type].who || `your ${KINDS[a.type].name.toLowerCase()}`;
-    f.trouble.push({ id, kind, animal: a.id, icon: '🤒', name: `Vet for ${nm}`, cost: vetCost(a.type) });
+    f.trouble.push({ id, kind, animal: a.id, icon: '🤒', name: `Vet for ${nm}`, cost: vetCost(a.type), toPrice: true });
     return { icon: '🤒', text: `Oh no, ${nm} is sick! Call the vet to make ${KINDS[a.type].who ? 'them' : 'it'} better.` };
   }
   if (kind === 'flood') {
@@ -324,7 +337,7 @@ function rollTrouble(f, day) {
   }
   if (kind === 'fire') {
     const hit = hits[rnd(hits.length)], cost = Math.round(STORM_COST[hit] * 1.5 / 5) * 5;
-    f.trouble.push({ id, kind, hit, icon: '🔥', name: `Rebuild the ${STORM_HITS[hit]}`, cost });
+    f.trouble.push({ id, kind, hit, icon: '🔥', name: `Rebuild the ${STORM_HITS[hit]}`, cost, toPrice: true });
     return { icon: '🔥', text: `Lightning started a grass fire! The firefighters put it out and every animal is safe, but your ${STORM_HITS[hit]} got burnt. Rebuild it so your animals can settle down.` };
   }
   if (kind === 'heat') {
@@ -1812,7 +1825,8 @@ export function createFarm(ctx) {
   // Called when a child opens the Farm tab: catch up on missed days, then show news and the starter gift.
   async function opened(k, { gift = true } = {}) {
     const f = farmOf(k.id);
-    if (catchUp(f, today(), { gentle: isGentle(k.id) })) { save(); ctx.renderKid(); }
+    const caught = catchUp(f, today(), { gentle: isGentle(k.id) });
+    if (priceTrouble(f, balance(k.id)) || caught) { save(); ctx.renderKid(); }
     mode.on = false; mode.sel = null; mode.asking = false; mode.full = false; mode.town = false;
     town.reset();   // a town or a visit left open by the last child never carries over
     pz.u = 1; pz.x = 0; pz.y = 0;

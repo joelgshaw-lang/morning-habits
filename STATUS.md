@@ -2,6 +2,14 @@
 
 Older history (before 28 Dec 2026) is in `docs/STATUS-history.md`. Working on Rock World? Read `docs/rock-world/README.md` first: it says which small file to open.
 
+Updated 2 Jan 2027 (app v116, put live the same day: Joel said yes to the numbers).
+
+### 🔥 Fires, storms and the vet cost a share of their coins (2 Jan 2027, v116, live)
+- **Joel (1 Jan note, then "Yes, use those"):** a fire takes 40% of the child's coins, a storm 20%, the vet 10%, rounded to 5 and never less than the old cost. With 600 coins: 240, 120, 60.
+- **How:** worked out once, when the farm is opened after it happens, so spending first doesn't make it cheaper (`TROUBLE_SHARE`, `priceTrouble` in farm.js). Troubles already waiting keep their old price.
+- **Not changed:** flood 15, heatwave 10, animal got out 10, fence repair 10. Nothing takes them down to 0 yet: Joel to say how often, if he wants it.
+- **Tested** on localhost: 20,000 pretend days at four coin amounts, and paying for a fire and a vet on the farm screen. **Not tried:** the real iPad.
+
 Updated 2 Jan 2027 (app v115, put live the same day: Joel's standing "just put it live").
 
 ### 🦎 Frill-neck lizard on the farm (2 Jan 2027, v115, live)
@@ -12,7 +20,7 @@ Updated 2 Jan 2027 (app v115, put live the same day: Joel's standing "just put i
 - **Tested** on localhost with pretend farms, both ways up: locked at stage 1, buying, hatching, tapping, hungry, sick, sleepy, growing up, one only, selling and bringing back, old animals kept. **Not tried:** the real iPad, the new recordings by ear.
 
 ### 📝 Joel's dictated notes, 20 Dec to 2 Jan: what is left (checked 2 Jan)
-- **Farm costs (1 Jan note), needs his numbers:** fires and other troubles should cost a share of what a child has, bigger for bigger farms, sometimes down to 0. Today they are flat (15 to 50 coins; `STORM_COST`, `vetCost` in farm.js).
+- **Farm costs (1 Jan note):** done in v116, apart from "sometimes down to 0".
 - **Motivation and coins (24 Dec note), big:** look at why they don't do extra jobs, too many coins, longer-term goals. Only the 3 stars for an extra job (v107) has been done.
 - **Unclear (30 Dec note):** a "was there anything else?" honesty question before building, and something "for Eliana" (the note cuts off). Not built.
 - **To confirm:** 2 building visits a day (27 Dec note) was Claude's guess.

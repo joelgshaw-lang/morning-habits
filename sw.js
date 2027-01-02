@@ -1,6 +1,6 @@
 // Offline support: serve from cache first, refresh the cache in the background.
 // Bump VERSION when you deploy a change so old files are cleared.
-const VERSION = 'v115';   // (2 Jan 2027) frill-neck lizard on the farm; books: “I said it right” button, kinder to little words; (1 Jan 2027) breakfast question, washing and folding turns; (31 Dec) screen time limits that hold; sounding out sound by sound; quicker, kinder listening; full screen keeps what they are building
+const VERSION = 'v116';   // (2 Jan 2027) fires, storms and the vet cost a share of their coins; frill-neck lizard on the farm; books: “I said it right” button, kinder to little words; (1 Jan 2027) breakfast question, washing and folding turns; (31 Dec) screen time limits that hold; sounding out sound by sound; quicker, kinder listening; full screen keeps what they are building
 const CACHE = `morning-${VERSION}`;
 // The Heart voice recordings (audio/voice/, about 4,750 small files). A changed line gets a new file name, so a recording never goes
 // out of date: they stay in their own store through updates, and only new ones are fetched.
