@@ -44,6 +44,10 @@ export const KINDS = {
     about: 'Kooky laughs at everything, loudest at sunrise, and wakes the whole farm.', fact: 'Kookaburras hatch from eggs, high up in a hollow tree!' },
   echidna: { name: 'Echidna', baby: 'Puggle', who: 'Spike', full: 'Spike the echidna', group: 'mate', babyIcon: '🦔', icon: '🦔', feed: 0, grow: 6, sound: 'snuffle', pal: '🦔 Shy and kind',
     about: 'Spike is shy and spiky outside, soft and friendly inside, and curls up when surprised.', fact: 'Echidnas lay eggs too! A baby echidna is also called a puggle.' },
+  // 2 Jan 2027 (Joel, from one of the kids): a frill-neck lizard. Its frill pops open when it is tapped (openFrill). It has its own
+  // egg, so a child who wants one always gets one; the chances in every other egg are unchanged.
+  frilly: { name: 'Frill-neck lizard', baby: 'Baby frill-neck lizard', who: 'Ruffles', full: 'Ruffles the frill-neck lizard', group: 'mate', babyIcon: '🦎', icon: '🦎', feed: 0, grow: 6, sound: 'frill', pal: '🧡 Show-off',
+    about: 'Ruffles loves to show off. Tap Ruffles and the big orange frill pops open!', fact: 'Frill-neck lizards hatch from eggs, and they can run on their two back legs!' },
   crab: { name: 'Hermit crab', baby: 'Baby crab', who: 'Clawdia', full: 'Clawdia the hermit crab', group: 'sea', babyIcon: '🦀', icon: '🦀', feed: 0, grow: 5, sound: 'click', pal: '🏠 Builder',
     about: 'Her shell is a tiny house, and she is always making it better: a door, a window, a chimney.', fact: 'Hermit crabs move into a bigger shell as they grow!', arrive: 'You built a rock pool, and Clawdia the hermit crab scuttled in!' },
   squid: { name: 'Squid', baby: 'Baby squid', who: 'Rocket', full: 'Rocket the squid', group: 'sea', babyIcon: '🦑', icon: '🦑', feed: 0, grow: 5, sound: 'whoosh', pal: '🚀 Rocket',
@@ -59,6 +63,7 @@ export const KINDS = {
 };
 // Which new friends hatch from which egg (always one you don't have yet).
 const BUSH_EGG = ['platypus', 'echidna', 'kookaburra'];
+const FRILL_EGG = ['frilly'];
 const POOL_EGG = ['turtle', 'squid', 'puffer', 'octopus'];
 const GROUP_NAME = { mate: '🦘 Aussie Island Mates', sea: '🌊 Rock Pool Crew' };
 
@@ -102,7 +107,7 @@ const RAINBOW_CHANCE = 0.03;
 // a home (wombat, koala, kangaroos, crab, manta) sells for less, so friend + half the home is never more than the home cost.
 const SELL_SHARE = 0.5;
 export const SELL = { chicken: 15, duck: 15, lizard: 15, snake: 15, croc: 15, komodo: 15, sheep: 75, pig: 60, cow: 175, dino: 750, turkey: 30,
-  platypus: 75, echidna: 75, kookaburra: 75, wombat: 80, koala: 100, roo: 120,
+  platypus: 75, echidna: 75, kookaburra: 75, frilly: 75, wombat: 80, koala: 100, roo: 120,
   crab: 80, turtle: 75, squid: 75, puffer: 75, octopus: 75, manta: 150 };
 // "hen" reads better than "chicken" when saying goodbye.
 // 29 Nov 2026 (Joel): "when you buy a rare egg or a mystery egg, once the animals grow up they should be able to sell for more
@@ -135,7 +140,7 @@ export const buildingSellPrice = (price) => Math.max(1, Math.floor(price * BUILD
 // The little badge in front of a special animal's name (⭐ or ✨), or nothing.
 const badgeOf = (a) => (specialOf(a) ? `${specialOf(a).badge} ` : '');
 // What each egg costs, so a hatched animal knows what was paid for it.
-const EGG_PAID = { turkey: 60, mystery: 30, rare: 90, dino: 1500, bush: 150, pool: 150, treasure: 300, rainbow: 0 };
+const EGG_PAID = { turkey: 60, mystery: 30, rare: 90, dino: 1500, bush: 150, frill: 150, pool: 150, treasure: 300, rainbow: 0 };
 const animalWord = (type) => (type === 'chicken' ? 'hen' : KINDS[type].name.toLowerCase());
 // The words for saying goodbye: "your hen" for farm animals, "Kip the koala" for the named friends.
 function byeWords(type) {
@@ -175,6 +180,7 @@ export const SHOP = [
   { id: 'bottles', icon: '🍼', name: 'Milk bottles', price: 20, level: 2, building: true, tool: true, does: `You need these to milk your cow. Every bottle of milk sells for ${GOODS.milk.price} coins.` },
   // New friends: homes bring a visitor (home: who moves in); eggs hatch one you don't have yet.
   { id: 'bushegg', icon: '🪺', name: 'Bush egg', price: 150, stars: 15, level: 3, egg: BUSH_EGG, does: 'Platypuses, echidnas and kookaburras all lay eggs! Hatch Paddles the platypus, Spike the echidna or Kooky the kookaburra: always one you don\'t have yet.' },
+  { id: 'frillegg', icon: '🦎', name: 'Frill-neck egg', price: 150, stars: 15, level: 2, egg: FRILL_EGG, does: 'A baby frill-neck lizard is inside, every time! Ruffles has a big orange frill. Tap Ruffles and it pops open.' },
   { id: 'burrow', icon: '🕳️', name: 'Wombat burrow', price: 200, stars: 20, level: 3, building: true, home: 'wombat', does: 'Dig a cosy burrow and Digby the wombat moves in. He sometimes digs up something pretty for your farm.' },
   { id: 'gumtree', icon: '🌳', name: 'Gum tree', price: 250, stars: 25, level: 4, building: true, home: 'koala', does: 'Plant a big gum tree and Kip the sleepy koala comes to live in it.' },
   { id: 'paddock', icon: '🌾', name: 'Bush paddock', price: 350, stars: 35, level: 4, building: true, home: 'roo', does: 'A wide grassy paddock, and Skip the kangaroo bounces in with Joey in the pouch.' },
@@ -615,6 +621,7 @@ export function createFarm(ctx) {
     click: () => voice('square', [[2000, 1700], [2200, 1900], [2000, 1700]], 0.025, 0.08, 0.05),
     bloop: () => voice('sine', [[300, 700], [360, 820]], 0.12, 0.16, 0.12),
     whoosh: () => voice('triangle', [[200, 1200]], 0.35, 0, 0.08),
+    frill: () => voice('triangle', [[180, 760], [900, 420]], 0.14, 0.12, 0.1),
     puff: () => voice('sine', [[200, 520], [620, 260]], 0.15, 0.15, 0.12),
     baa: () => voice('sawtooth', [[520, 480], [500, 460], [480, 420]], 0.13, 0.12, 0.07),
     moo: () => voice('sawtooth', [[190, 120]], 0.9, 0, 0.1),
@@ -981,7 +988,7 @@ export function createFarm(ctx) {
     if (it.egg) return missingOf(f, it.egg).length > 0;
     return !f.built[id];
   }
-  const nextFriend = (f) => ['bushegg', 'burrow', 'gumtree', 'rockpool', 'poolegg', 'paddock', 'jetty'].find((id) => canGet(f, id)) || null;
+  const nextFriend = (f) => ['bushegg', 'frillegg', 'burrow', 'gumtree', 'rockpool', 'poolegg', 'paddock', 'jetty'].find((id) => canGet(f, id)) || null;
   // What an item costs right now. A friend's home that is built but empty (the friend was sold) can invite
   // them back for what they sold for, with no stars, so selling and inviting back never makes coins.
   function costOf(f, it) {
@@ -1082,6 +1089,7 @@ export function createFarm(ctx) {
   // Mystery eggs are mostly chickens; rare eggs lean to rare animals (1 in 20 is a dinosaur); dinosaur eggs always are.
   function rollEgg(kind = 'mystery', f = null) {
     if (kind === 'dino') return 'dino';
+    if (kind === 'frill') return missingOf(f, FRILL_EGG)[0];
     if (kind === 'bush' || kind === 'pool') { // a new friend you don't have yet
       const left = missingOf(f, kind === 'bush' ? BUSH_EGG : POOL_EGG);
       return left[rnd(left.length)];
@@ -1606,6 +1614,15 @@ export function createFarm(ctx) {
     ctx.toast('🪺 Your turkey egg is in the nest. It hatches tomorrow!');
   }
 
+  // The frill-neck lizard's frill pops open for a few seconds, then folds away (styles.css .pa-frill).
+  let frillTimer = null;
+  function openFrill(id) {
+    const all = () => document.querySelectorAll(`[data-id="${id}"] .pa-frilly`);
+    clearTimeout(frillTimer);
+    all().forEach((x) => x.classList.add('open'));
+    frillTimer = setTimeout(() => all().forEach((x) => x.classList.remove('open')), 2600);
+  }
+
   function tapAnimal(k, el) {
     const f = farmOf(k.id);
     const a = f.animals.find((x) => x.id === Number(el.dataset.id));
@@ -1613,6 +1630,7 @@ export function createFarm(ctx) {
     const kind = KINDS[a.type];
     SOUNDS[kind.sound]();
     document.querySelectorAll(`[data-id="${a.id}"]`).forEach((x) => { x.classList.remove('hop'); void x.offsetWidth; x.classList.add('hop'); });
+    if (a.type === 'frilly') openFrill(a.id);
     if (a.type === 'sheep' && (a.wool || 0) >= 3 && !f.built.shears) {
       ctx.speak('Your sheep is fluffy and ready! You need sheep shears from the shop.', true);
       return ctx.toast(`✂️ Ready to shear! Buy <b>sheep shears</b> in the shop (🪙 ${SHOP.find((x) => x.id === 'shears').price}).`);
@@ -1675,7 +1693,7 @@ export function createFarm(ctx) {
           // 26 Nov 2026 (Joel): land and land pieces show a real picture; tap it to see it big.
           const thumb = it.land ? `farm-art/${W.LAND[it.land].ground}` : PIECE_IMG[it.id] ? `farm-art/${PIECE_IMG[it.id]}.webp` : null;
           return `<div class="shop-item ${locked ? 'locked' : ''}">
-            ${thumb ? `<button class="shop-thumb" data-preview="${thumb}" data-name="${esc(it.name)}" aria-label="See the ${esc(it.name.toLowerCase())}"><img src="${thumb}" alt=""><i>🔍</i></button>` : `<span class="shop-icon">${it.icon}</span>`}
+            ${thumb ? `<button class="shop-thumb" data-preview="${thumb}" data-name="${esc(it.name)}" aria-label="See the ${esc(it.name.toLowerCase())}"><img src="${thumb}" alt=""><i>🔍</i></button>` : `<span class="shop-icon">${it.egg === FRILL_EGG ? animalArt('frilly', true) : it.icon}</span>`}
             <div><b>${name}</b><small>${does}</small></div>
             <button class="farm-btn small" data-buy="${it.id}" ${reason || coins < cost.price || starsLeft(k.id) < cost.stars ? 'disabled' : ''}>${reason || `🪙 ${cost.price}${cost.stars ? ` + ⭐ ${cost.stars}` : ''}`}</button>
           </div>`;
@@ -1753,6 +1771,7 @@ export function createFarm(ctx) {
       await arrive(f, it.home, cost.invite ? `${kh.full} came back to the ${it.name.toLowerCase()}!` : kh.arrive);
     }
     else if (id === 'bushegg') await hatchMystery(f, 'A bush egg! 🪺', { kind: 'bush' });
+    else if (id === 'frillegg') await hatchMystery(f, 'A frill-neck egg! 🦎', { kind: 'frill' });
     else if (id === 'poolegg') await hatchMystery(f, 'A rock pool egg! 🫧', { kind: 'pool' });
     else if (id === 'egg') await hatchMystery(f);
     else if (id === 'rareegg') await hatchMystery(f, 'A rare egg! ✨', { kind: 'rare' });

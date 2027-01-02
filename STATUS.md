@@ -2,6 +2,21 @@
 
 Older history (before 28 Dec 2026) is in `docs/STATUS-history.md`. Working on Rock World? Read `docs/rock-world/README.md` first: it says which small file to open.
 
+Updated 2 Jan 2027 (app v115, put live the same day: Joel's standing "just put it live").
+
+### 🦎 Frill-neck lizard on the farm (2 Jan 2027, v115, live)
+- **Asked for by one of the kids, through Joel.** Ruffles the frill-neck lizard: tap and the big orange frill pops open for about 2.6 seconds, with a sound. Baby and grown-up pictures. The green lizard and the Komodo dragon are unchanged.
+- **How they get one:** its own "Frill-neck egg" in the shop, 150 coins + 15 stars (same as a bush egg), from Barnyard (stage 2), always Ruffles, one per farm, sells for 75, eats free, makes nothing to sell. Claude's choice: Joel to say if the price is wrong. The chances in every other egg are unchanged.
+- **How it is drawn:** in code (free), `docs/farm-mockup/source-art/frilly.py` (on Joel's Mac only, not online). Three pictures on top of each other (body, frill, head) so the frill can open: `paintArt` in farm-world.js, `.pa-frilly` in styles.css, `openFrill` in farm.js.
+- **Also:** animals on the "hatched!" and "goodbye" cards are now in the middle (they sat to the left).
+- **Tested** on localhost with pretend farms, both ways up: locked at stage 1, buying, hatching, tapping, hungry, sick, sleepy, growing up, one only, selling and bringing back, old animals kept. **Not tried:** the real iPad, the new recordings by ear.
+
+### 📝 Joel's dictated notes, 20 Dec to 2 Jan: what is left (checked 2 Jan)
+- **Farm costs (1 Jan note), needs his numbers:** fires and other troubles should cost a share of what a child has, bigger for bigger farms, sometimes down to 0. Today they are flat (15 to 50 coins; `STORM_COST`, `vetCost` in farm.js).
+- **Motivation and coins (24 Dec note), big:** look at why they don't do extra jobs, too many coins, longer-term goals. Only the 3 stars for an extra job (v107) has been done.
+- **Unclear (30 Dec note):** a "was there anything else?" honesty question before building, and something "for Eliana" (the note cuts off). Not built.
+- **To confirm:** 2 building visits a day (27 Dec note) was Claude's guess.
+
 Updated 2 Jan 2027 (app v114, put live the same day: Joel's standing "just put it live"; Joel to check on the iPad with Annabelle).
 
 ### ✓ "I said it right", and kinder listening (2 Jan 2027, v114, live)

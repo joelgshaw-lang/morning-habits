@@ -113,16 +113,21 @@ const homeFor = (type, KINDS, built) => {
 const HERD_SPOTS = { 1: [[0.6, 0.6]], 2: [[0.6, 0.6], [1.5, 0.75], [0.75, 1.5], [1.6, 1.65]] };
 
 // ---------- painted animal pictures ----------
-const BABY = { turkey: 'poult', komodo: 'komodobaby', pig: 'piglet', chicken: 'chick', duck: 'duckling', sheep: 'lamb', cow: 'calf', lizard: 'lizardbaby', croc: 'crocbaby', snake: 'snakebaby', dino: 'dinobaby' };
+const BABY = { turkey: 'poult', komodo: 'komodobaby', pig: 'piglet', chicken: 'chick', duck: 'duckling', sheep: 'lamb', cow: 'calf', lizard: 'lizardbaby', frilly: 'frillybaby', croc: 'crocbaby', snake: 'snakebaby', dino: 'dinobaby' };
 const IMG = { chicken: 'hen', roo: 'roojoey' };
 // How wide each grown animal is on the farm, in squares.
-const WIDE = { turkey: 0.55, komodo: 0.9, pig: 0.62, chicken: 0.4, duck: 0.4, sheep: 0.62, cow: 0.85, lizard: 0.55, snake: 0.5, croc: 0.85, dino: 0.8, koala: 0.5, roo: 0.55, wombat: 0.62,
+const WIDE = { turkey: 0.55, komodo: 0.9, pig: 0.62, chicken: 0.4, duck: 0.4, sheep: 0.62, cow: 0.85, lizard: 0.55, frilly: 0.72, snake: 0.5, croc: 0.85, dino: 0.8, koala: 0.5, roo: 0.55, wombat: 0.62,
   platypus: 0.62, kookaburra: 0.42, echidna: 0.55, crab: 0.5, squid: 0.42, turtle: 0.6, puffer: 0.45, octopus: 0.52, manta: 0.7 };
 
 /** Same call as animalArt() in farm-art.js, so the farm can swap one for the other. */
 export function paintArt(type, isGrown = true, wool = 0, mood = 'happy') {
   const own = !isGrown && BABY[type];
   const bubble = mood === 'sick' ? '<i class="pa-b">🤒</i>' : mood === 'sleepy' ? '<i class="pa-b">💤</i>' : mood === 'hungry' ? '<i class="pa-b">🍽️</i>' : '';
+  // The frill-neck lizard is three pictures on top of each other (body, frill, head), so its frill can pop open when tapped.
+  if (type === 'frilly') {
+    const n = `${ART}a-${own || type}`;
+    return `<span class="art pa pa-${mood} pa-frilly${own ? ' pa-fb' : ''}"><span class="pa-turn"><img src="${n}.webp" alt="" draggable="false"><img class="pa-frill" src="${n}-frill.webp" alt="" draggable="false"><img src="${n}-head.webp" alt="" draggable="false"></span>${bubble}</span>`;
+  }
   return `<span class="art pa pa-${mood}${!isGrown && !own ? ' pa-small' : ''}"><img src="${ART}a-${own || IMG[type] || type}.webp" alt="" draggable="false">${bubble}</span>`;
 }
 
