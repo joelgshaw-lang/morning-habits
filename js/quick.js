@@ -59,10 +59,30 @@ export function createQuick(ctx) {
   // 29 Nov 2026 (Joel: "a huge long list ... a bit overwhelming ... at least have that as a drop-down"): the sheet now
   // opens on two big choices, Good moment or Hard moment, and only then shows that one list. What's waiting tonight
   // folds into one line that opens when tapped.
-  function openAdd(id) {
+  // 2 Jan 2027 (Joel: "before they use their building ... was there anything else?", then "Add it, then build"): asked each time a child
+  // opens their own building. Yes = the Good / Hard moment sheet, then build. No = straight to building.
+  function anythingElse(id, go) {
+    if (document.querySelector('.else-ov')) return;
+    const k = ctx.kid(id), key = (t) => ctx.clock.dayKey(new Date(t), state.settings.dayStartHour), today = key(ctx.clock.now().getTime());
+    const mine = list().filter((q) => q.kidId === id && q.status !== 'dropped' && key(Date.parse(q.t)) === today);
+    const el = ctx.sheet(`<h2>${k.avatar} ${esc(k.name)}, was there anything else?</h2>
+      ${mine.length ? `<p>In for today: ${mine.map((q) => `${q.icon} ${esc(q.label)}`).join(' · ')}</p>` : '<p>Nothing is in for today yet.</p>'}
+      <div class="qk-choose"><button class="qk-big" data-else="yes">✋<b>Yes, add it</b></button><button class="qk-big" data-else="no">🏗️<b>No, build</b></button></div>`, (e) => {
+      const b = e.target.closest('[data-else]');
+      if (!b) return;
+      el.remove();
+      if (b.dataset.else === 'yes') openAdd(id, go); else go();
+    });
+    el.classList.add('else-ov');
+    ctx.speakFor(id, 'Was there anything else?');
+  }
+
+  // then: what to open when the sheet is finished with (anythingElse: the building).
+  function openAdd(id, then) {
     const k = ctx.kid(id);
     amount = 2; // never carry an amount over from another child
     let pick = null, showWait = false;
+    const doneText = then ? 'Done, now build 🏗️' : 'Done';
     const waitHTML = () => {
       const w = waitingFor(id);
       if (!w.length) return '';
@@ -73,19 +93,19 @@ export function createQuick(ctx) {
       if (!pick) return `${head}<p class="pf-note">A grown-up checks these tonight with the PIN.</p>
         <div class="qk-choose"><button class="qk-big good" data-pick="good">➕<b>Good moment</b><small>${GOOD.map((g) => g.icon).join(' ')}</small></button>
         <button class="qk-big hard" data-pick="hard">➖<b>Hard moment</b><small>${HARD.map((h) => h.icon).join(' ')}</small></button></div>
-        ${waitHTML()}<button class="farm-btn small" data-c="close">Done</button>`;
+        ${waitHTML()}<button class="farm-btn small" data-c="close">${doneText}</button>`;
       const good = pick === 'good';
       return `${head}<div class="qk-step"><button class="farm-btn small" data-pick="">← Back</button><b>${good ? '➕ Good moment' : '➖ Hard moment'}</b></div>
         <div class="qk-amounts">${AMOUNTS.map((a) => `<button class="${a === amount ? 'on' : ''}" data-amt="${a}">🪙 ${a}</button>`).join('')}</div>
         ${good ? `<div class="qk-grid good">${GOOD.map((g) => `<button data-good="${g.id}">${g.icon}<small>${esc(g.label)}</small></button>`).join('')}</div>`
           : `<div class="qk-grid hard">${HARD.map((h) => `<button data-hard="${h.id}">${h.icon}<small>${esc(h.label)}</small></button>`).join('')}</div>`}
-        ${waitHTML()}<button class="farm-btn small" data-c="close">Done</button>`;
+        ${waitHTML()}<button class="farm-btn small" data-c="close">${doneText}</button>`;
     };
     const el = ctx.sheet(draw(), async (e) => {
       const b = e.target.closest('button');
       if (!b) return;
       const ds = b.dataset;
-      if (ds.c === 'close') return el.remove();
+      if (ds.c === 'close') { el.remove(); document.querySelector('.big-moment')?.remove(); return then?.(); }
       if ('pick' in ds) { pick = ds.pick || null; amount = 2; }
       if (ds.wait) showWait = !showWait;
       if (ds.amt) amount = Number(ds.amt);
@@ -235,5 +255,5 @@ export function createQuick(ctx) {
     return gave;
   }
 
-  return { load, chipHTML, openAdd, openCheck, sectionHTML, handle, waitingFor, waitingAll, growBonus };
+  return { load, chipHTML, openAdd, anythingElse, openCheck, sectionHTML, handle, waitingFor, waitingAll, growBonus };
 }

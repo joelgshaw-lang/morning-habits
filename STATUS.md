@@ -2,6 +2,15 @@
 
 Older history (before 28 Dec 2026) is in `docs/STATUS-history.md`. Working on Rock World? Read `docs/rock-world/README.md` first: it says which small file to open.
 
+Updated 2 Jan 2027 (app v118, put live the same day: Joel's standing "just put it live").
+
+### ✋ "Was there anything else?" before building (2 Jan 2027, v118, live)
+- **Joel (30 Dec note, then "Add it, then build" on the board):** each time a child opens their own building (a visit, or the 1-minute morning pieces), the app asks "Was there anything else?" and shows what is already in for today. Yes: the Good / Hard moment sheet, then "Done, now build". No: straight to building. The visit is only used once the building opens.
+- **What they add** is the same as the 🪙± button: the piece goes on the building at once, the coins wait for the grown-up's night check. Not asked when a grown-up opens the building with the PIN.
+- **Left out:** the "don't lie, Jesus is watching you" words and the "for Eliana" part of his note (it cuts off): Joel to say.
+- **Code:** `anythingElse` in js/quick.js, called from `rockVisit` and `rockTouch` in js/app.js.
+- **Tested** on localhost with a pretend child: No, Yes with a hard moment, double taps, the code, after 3pm with the plan first, both ways up. **Not tried:** the real iPad, the new recording by ear.
+
 Updated 2 Jan 2027 (app v117, put live the same day: both asked for by Joel).
 
 ### 🌀🚪 A rare cyclone, and an escaped animal they win back with jobs (2 Jan 2027, v117, live)
@@ -29,7 +38,7 @@ Updated 2 Jan 2027 (app v115, put live the same day: Joel's standing "just put i
 ### 📝 Joel's dictated notes, 20 Dec to 2 Jan: what is left (checked 2 Jan)
 - **Farm costs (1 Jan note):** done in v116, and "sometimes down to 0" in v117.
 - **Motivation and coins (24 Dec note), big:** look at why they don't do extra jobs, too many coins, longer-term goals. Only the 3 stars for an extra job (v107) has been done.
-- **Unclear (30 Dec note):** a "was there anything else?" honesty question before building, and something "for Eliana" (the note cuts off). Not built.
+- **"Was there anything else?" (30 Dec note):** done in v118. Still unknown: the "for Eliana" part (the note cuts off).
 - **To confirm:** 2 building visits a day (27 Dec note) was Claude's guess.
 
 Updated 2 Jan 2027 (app v114, put live the same day: Joel's standing "just put it live"; Joel to check on the iPad with Annabelle).

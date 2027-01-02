@@ -180,7 +180,7 @@ const portal = createPortal({
 const quick = createQuick({
   state, esc, kid: (id) => kid(id), clock, kvGet, kvSet, toast: (h) => toast(h), sheet: (...a) => sheet(...a), grownUp: (...a) => grownUp(...a),
   coinsOf: (id) => coinsOf(id), refreshSummary: () => refreshSummary(), renderKid: () => renderKid(), sendToRock: (...a) => sendToRock(...a),
-  unsendRock: (...a) => unsendRock(...a), speak: (...a) => speak(...a), chime: () => chime(),
+  unsendRock: (...a) => unsendRock(...a), speak: (...a) => speak(...a), speakFor: (...a) => speakFor(...a), chime: () => chime(),
 });
 
 const grow = createGrow({
@@ -378,11 +378,15 @@ const rockTouchOpen = (d, r) => (r === 'morning' || r === 'extras') && d && !d.r
 const rockLateOpen = (d, r) => r !== 'morning' && d && !d.rockTouch && clock.now().getHours() >= 12 && clock.now().getHours() < 20;
 async function rockTouch(id, late) {
   if (gamesOff(id)) return;
-  const d = state.days[id];
-  if (!(late ? rockLateOpen(d, 'extras') : rockTouchOpen(d, 'morning'))) return renderKid();
-  d.rockTouch = clock.now().toISOString();
-  await dayPut(d);
-  openRockNow(id, { touch: 1, late: !!late });
+  const isOpen = () => (late ? rockLateOpen(state.days[id], 'extras') : rockTouchOpen(state.days[id], 'morning'));
+  if (!isOpen()) return renderKid();
+  quick.anythingElse(id, async () => {
+    const d = state.days[id];
+    if (state.rockOpen || !isOpen()) return renderKid();
+    d.rockTouch = clock.now().toISOString();
+    await dayPut(d);
+    openRockNow(id, { touch: 1, late: !!late });
+  });
 }
 // After 3pm the child makes tomorrow's plan first (grow.js), then builds.
 // A grown-up opening it (PIN) gets the full minutes each time and never uses up a child's visit, the same as the farm.
@@ -402,7 +406,7 @@ async function rockVisit(id) {
     return toast(when === 'after lunch' ? '🥪 Your last building visit is after lunch.' : `⏳ Build again ${when}.`);
   }
   if (!(await askKidCode(id, 'to open your building'))) return;
-  grow.beforeRock(id, async () => {
+  quick.anythingElse(id, () => grow.beforeRock(id, async () => {
     const d = state.days[id];
     if (state.rockOpen || rockLeft(id) <= 0) return;
     const extra = useBonus(rockVisits(id));
@@ -411,7 +415,7 @@ async function rockVisit(id) {
     d.lastGameAt = clock.now().toISOString();
     await dayPut(d);
     openRockNow(id, { visit: `${todayKey()}-${extra ? `extra${d.won?.usedRock || ''}` : d.rockVisits}` });
-  });
+  }));
 }
 function openRockNow(id, opt = {}) {
   const k = kid(id);

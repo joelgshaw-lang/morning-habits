@@ -88,7 +88,7 @@ for (const s of ['Breathe in', 'Jesus loves me', 'Breathe out']) { line(`${s}.`)
 line('Hi Judah! Make your bed next. Hold the picture to tick it. Well done, 5 coins!');
 
 // ---- fruit (js/fruit.js) ----
-line('Thank you for being honest. God loves you, and he’s still growing you.', 'Tap the stars.', 'Yes! Well done!', 'You have met all 9 Fruit Friends! Which fruit would you like the Holy Spirit to grow in you? Tap any one.',
+line('Was there anything else?', 'Thank you for being honest. God loves you, and he’s still growing you.', 'Tap the stars.', 'Yes! Well done!', 'You have met all 9 Fruit Friends! Which fruit would you like the Holy Spirit to grow in you? Tap any one.',
   'The Holy Spirit will help you grow it, as you stay close to Jesus.', 'Tomorrow morning you can meet the Fruit Friends!');
 for (const f of FRUITS) {
   line(`Hi, I'm ${f.friend}! I'm ${f.lower}: ${f.word}.`, `The Holy Spirit grows ${f.lower} in me as I stay close to Jesus, like a branch on a vine.`, `This is ${f.lower}. ${f.yes}.`, `This is not ${f.lower}. ${f.no}.`,
