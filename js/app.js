@@ -145,6 +145,7 @@ async function refreshSummary() {
   if (!state.spelling) state.spelling = (await kvGet('spelling')) || {};   // 🔤 how each spelling word is going (js/spelling.js)
   if (!state.asked) state.asked = (await kvGet('asked')) || {};   // 🎤 words asked about (js/ask-spell.js)
   if (!state.reading) state.reading = (await kvGet('reading')) || {};   // 📚 books a grown-up has checked off (js/reading.js)
+  if (!state.stuck) state.stuck = (await kvGet('stuckWords')) || {};   // 🎤 words the iPad mishears in her books (js/reading.js)
   if (!state.farms) state.farms = (await kvGet('farms')) || {};
   if (!state.town) state.town = (await kvGet('town')) || { done: [], cur: null };   // 🏘️ the shared Town Square (js/town.js)
   await quick.growBonus(); // 🌱 fewer hard moments than the day before = bonus coins today

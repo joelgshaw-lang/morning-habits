@@ -10,6 +10,14 @@ export const BOOKS = [{ dir: 'josie-plum-big-blue-pot', title: 'Josie Plum and t
 const ours = (title) => BOOKS.find((b) => b.title === title);
 const WHO = ['Mum', 'Dad', 'Grandma', 'Grandpa', 'Eliana', 'The iPad', 'Someone else'];
 
+/** 🎤 Words the iPad got stuck on (2 Jan 2027, Joel). kv 'stuckWords': { kid: { word: { n, right, told, got, left, heard: { what: times }, last } } }. */
+export function addStuck(all, kid, word, how, heard, when) {
+  const w = ((all[kid] ||= {})[word] ||= { n: 0, heard: {} });
+  w.n++; w[how] = (w[how] || 0) + 1; w.last = when;
+  for (const h of heard) if (w.heard[h] || Object.keys(w.heard).length < 12) w.heard[h] = (w.heard[h] || 0) + 1;
+}
+export const stuckList = (all, kid, n = 15) => Object.entries(all?.[kid] || {}).map(([word, w]) => ({ word, ...w, heard: Object.entries(w.heard).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([h]) => h) })).sort((a, b) => b.n - a.n || (b.right || 0) - (a.right || 0)).slice(0, n);
+
 /** Her last few paper books, newest first, no repeats. */
 export function bookChips(log, n = 4) {
   const seen = new Set(), out = [];
@@ -30,6 +38,7 @@ export function createReading(ctx) {
     const id = s.id, heard = () => ctx.heard(id), name = (i) => `${b.dir}:${i}`;
     const left = () => (cfg(id).pages >= NO_LIMIT ? Infinity : Math.max(0, cfg(id).pages - heard().length));
     return {
+      stuck: (word, how, heard) => { addStuck(state.stuck ||= {}, id, word, how, heard, ctx.now().toISOString()); ctx.kvSet('stuckWords', state.stuck); },
       listening: ctx.setListening, hush: ctx.hush, touch: ctx.touch,
       turns: () => (cfg(id).turns ? { ipad: cfg(id).ipad, hers: cfg(id).hers } : null),
       pagesLeft: left, heardPage: (i) => heard().includes(name(i)),
@@ -144,10 +153,13 @@ export function createReading(ctx) {
   function settingsHTML(k) {
     const c = cfg(k.id);
     const step = (what, label, small, show = c[what]) => `<div class="job-row-edit"><b>${label}<small> ${small}</small></b><span class="stepper"><button data-read-step="${k.id}:${what}:-1" aria-label="Fewer">−</button><b>${show}</b><button data-read-step="${k.id}:${what}:1" aria-label="More">+</button></span></div>`;
+    const times = (n) => (n === 1 ? 'once' : `${n} times`), stuck = stuckList(state.stuck, k.id);
     return `<h3>📚 ${esc(k.name)}: books in the app</h3>
       ${step('pages', '“Read to me” pages a day', 'How many pages the iPad reads for them. Hearing the same page again is free', c.pages >= NO_LIMIT ? 'No limit' : c.pages)}
       <div class="job-row-edit"><b>Take turns<small> The iPad reads some words, then ${esc(k.name)} reads the next ones. Off = ${esc(k.name)} reads it all</small></b><button class="farm-btn small" data-read-on="${k.id}">${c.turns ? 'On ✓' : 'Off'}</button></div>
-      ${c.turns ? step('ipad', 'Words the iPad reads', 'each turn') + step('hers', `Words ${esc(k.name)} reads`, 'each turn') : ''}`;
+      ${c.turns ? step('ipad', 'Words the iPad reads', 'each turn') + step('hers', `Words ${esc(k.name)} reads`, 'each turn') : ''}
+      <div class="job-row-edit"><b>🎤 Words the iPad gets stuck on<small> ${stuck.length ? 'Most often first. “I said it right” is the green button in the book' : 'None yet. They show here after “I’ll read”'}</small></b></div>
+      ${stuck.map((w) => `<div class="job-row-edit"><b>${esc(w.word)}<small> Stuck ${times(w.n)}${w.right ? ` · “I said it right” ${times(w.right)}` : ''}${w.told ? ` · the iPad told them ${times(w.told)}` : ''}${w.heard.length ? ` · the iPad heard: ${w.heard.map(esc).join(', ')}` : ''}</small></b></div>`).join('')}`;
   }
   /** Handles the buttons above. The caller saves the settings. */
   function settingsClick(ds) {

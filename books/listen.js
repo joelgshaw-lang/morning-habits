@@ -11,7 +11,7 @@ export const TRIES = 4;
 // 🔍 Sounding out (30 Dec 2026, Joel). Stuck on a word for PAUSE ms, or one wrong go: the word pops up big, cut into its sounds, and
 // each sound lights up in turn. The iPad keeps listening and says nothing, so she gets to work it out. A second wrong go, or SLOW ms more
 // with no reading: Heart says each sound on its own, then the whole word (31 Dec 2026, Joel: "sound each section out first"). After TRIES goes she is told the word and moves on, as before.
-export const PAUSE = 3500, FIRST = 6000, SLOW = 5000;
+export const PAUSE = 3500, FIRST = 6000, SLOW = 5000, TALKING = 10000;
 
 export const pageText = (s) => [s.c, ...(s.t || []), s.big, ...(s.t2 || [])].filter(Boolean).join(' ');
 /** A word with no capitals, marks or stretched letters: “Meeeow.” -> meow, Uh-oh -> uhoh. */
@@ -36,6 +36,31 @@ function oneApart(a, b) {
   return a.slice(i + 1) === b.slice(i + 1) || a.slice(i) === b.slice(i + 1) || a.slice(i + 1) === b.slice(i);
 }
 
+// (2 Jan 2027, Joel: "it gets stuck on certain words even when she is saying it correctly", such as THAT.) Little words are the hardest for the
+// iPad to hear, most of all said alone or in an Australian accent. They used to need a perfect match. Now:
+// SURE: not another word she could have read, so it counts straight away ("dat" for that).
+// NEAR: what the iPad often hears instead. It counts if the next word is right too, or on her second go. Never "shed" for that.
+const table = (rows) => new Map(rows.split('|').map((row) => { const [w, list] = row.split(':'); return [w, new Set(list.split(' '))]; }));
+const SURE = table('that:dat vat thats thad thatd|this:dis|then:den|them:dem|they:dey|there:dere|with:wif wiv width|what:wot wat watt whats|said:sed|get:git|just:jus|you:ya ewe yew|have:ave|when:wen|very:vewy|into:intwo|over:ova|from:fwom frum|back:bak|like:lik|down:dahn');
+const NEAR = table('that:the than at it hat|this:his is these the thus|them:then him the|they:day the there|there:the they dare where|these:this the ease|those:dose doze toes the|than:then that van the|with:if which whiff|what:want one|when:went win one|will:wheel|well:while|have:half of has|from:form|can:ken and cant|just:jest dust gist|not:nut no|do:to due dew|said:set says side|very:vary berry ferry|over:offer other|you:your u|your:you yaw|got:gut god|like:lake light|all:or oil hall|no:nah nor|now:nah|us:as is|out:ow|back:beck bag|more:moor maw|down:don darn|some:son|into:in to|were:where wear we|who:how whose|she:see|went:when want|could:good cook|come:calm cum|came:come cane|then:than them the');
+// A short word with an Australian vowel: bed/bid, bad/bed, day/die. Or a last "er" heard as "a". Only on her second go.
+const vowels = (k) => {
+  if (/a[lrw]/.test(k)) return null;
+  const m = k.replace(/ck|c|q/g, 'k').replace(/([^aeiou])\1/g, '$1').match(/^([^aeiouy]*)(a|e|i|ai|ay|igh|ie|y)([^aeiouy]*)(e?)$/);
+  if (!m || (m[4] && m[2].length > 1)) return null;
+  const long = m[4] || m[2].length > 1 || m[2] === 'y';
+  return { rest: `${m[1]}-${m[3]}`, v: long ? (m[2][0] === 'a' ? 'A' : 'I') : m[2] };
+};
+const SHIFTS = new Set(['ae', 'ea', 'ei', 'ie', 'AI', 'IA']);
+function accent(a, b) {
+  const x = vowels(a), y = vowels(b);
+  if (x && y && x.rest === y.rest && SHIFTS.has(x.v + y.v)) return true;
+  return a.length > 3 && a.replace(/er$/, 'a') === b.replace(/er$/, 'a');
+}
+const nearLittle = (word, heard) => !!NEAR.get(word.k)?.has(heard);
+/** Close enough to count on her second go. */
+export const near = (word, heard) => !!heard && (nearLittle(word, heard) || accent(word.k, heard));
+
 /** Names in a book: words that only ever have a capital, also in the middle of a sentence. Listening spells those all sorts of ways (Josie, Josey). */
 export function namesIn(list) {
   const small = new Set(list.filter((w) => /^[^A-Za-z]*[a-z]/.test(w)).map(plain));
@@ -46,7 +71,7 @@ export const pageWords = (list, names = namesIn(list)) => list.map((w) => ({ k: 
 /** Did she say this word? */
 export function same(word, heard) {
   const a = word.k, b = heard;
-  if (a === b || alike.get(a)?.has(b)) return true;
+  if (a === b || alike.get(a)?.has(b) || SURE.get(a)?.has(b)) return true;
   if (a.length > 2 && b.length > 2 && (a === `${b}s` || b === `${a}s`)) return true;
   if (word.name && a[0] === b[0] && (bones(a) === bones(b) || (b.length > 2 && oneApart(bones(a), bones(b))))) return true;
   // (31 Dec 2026) a longer word with one letter off in the middle counts: listening often gets one sound of a child's word wrong.
@@ -75,12 +100,13 @@ export const heardWords = (text) => String(text).replace(/[-–—]/g, ' ').spli
  * Follows what she said through the page.
  * words: pageWords. read: which are already read. said: heardWords. sure: how many of those won't change any more.
  * before: the end of the last page (she may still be finishing it).
- * Gives { read, at, misses }: `at` is the word she is up to, `misses` how many goes at it were wrong.
+ * Gives { read, at, misses, wrongs }: `at` is the word she is up to, `misses` how many goes at it were wrong, `wrongs` what was heard instead.
  */
 export function follow(words, readSoFar, said, sure = said.length, before = []) {
   const read = [...readSoFar];
   const next = (i) => { while (i < words.length && read[i]) i++; return i; };
-  let at = next(0), misses = 0, ahead = null, counted = false, i = 0;
+  let at = next(0), misses = 0, ahead = null, counted = false, i = 0, wrongs = [], junk = false;   // junk: something was said here that is nothing like the word
+  const moved = () => { at = next(at); misses = 0; ahead = null; counted = false; wrongs = []; junk = false; };
   // How many heard words make up word j, or 0. "did not" is didn't, "uh oh" is uh-oh.
   const hit = (j) => {
     const w = words[j], a = said[i], b = said[i + 1];
@@ -95,28 +121,37 @@ export function follow(words, readSoFar, said, sure = said.length, before = []) 
     if (!n && !ahead) for (let j = at; j < at + 2 && words[j]?.small && !n; j++) { n = hit(j + 1); upTo = j + 1; }
     if (n) {
       for (let j = at; j <= upTo; j++) read[j] = true;
-      at = next(at); misses = 0; ahead = null; counted = false; i += n; continue;
+      moved(); i += n; continue;
     }
-    if (words[at + 1] && words[at].k + words[at + 1].k === t) { read[at] = read[at + 1] = true; at = next(at); misses = 0; ahead = null; counted = false; i++; continue; }
+    if (words[at + 1] && words[at].k + words[at + 1].k === t) { read[at] = read[at + 1] = true; moved(); i++; continue; }
+    // A little word the iPad didn't quite catch, and the next word is right: she read it.
+    const close = nearLittle(words[at], t);
+    if (close && !ahead && i + 1 < said.length && words[at + 1]) { const was = i++; n = hit(at + 1); i = was; if (n) { read[at] = true; moved(); i++; continue; } }
     // She has gone past the word and is reading on. That is one go, and what she reads there still counts.
     const from = ahead ? ahead.to : at + 1;
     let j = from; while (j < from + 3 && !(n = hit(j))) j++;
+    if (n && close && !ahead && !(words[j + 1] && said[i + n] && same(words[j + 1], said[i + n]))) n = 0;   // "the" for that, not the next "the" in the line
     if (n) {
       ahead ||= { run: 0, seen: [], lost: 0 };
       ahead.run++; ahead.lost = 0; ahead.to = j + 1; ahead.seen.push(j); i += n;
+      // Two right words after a little word that wasn't heard at all, or only nearly: she read that too. A wrong word there still needs another go.
+      if (ahead.run >= 2 && ahead.seen[0] === at + 1 && NEAR.has(words[at].k) && !junk) { read[at] = true; for (const s of ahead.seen) read[s] = true; moved(); continue; }
       if (ahead.run >= 2) { for (const s of ahead.seen) read[s] = true; if (!counted) { misses++; counted = true; } }
       continue;
     }
+    if (!close && !FILLERS.has(t)) junk = true;
     if (ahead?.run >= 2 && ahead.lost < 2) { ahead.lost++; i++; continue; }
     ahead = null;
     if (FILLERS.has(t)) { i++; continue; }
     // Going back over words she has already read is fine. So is the first half of a word still being said.
     const back = [...before, ...words.slice(Math.max(0, at - 14), at)];
-    if (back.some((w) => same(w, t))) { counted = false; i++; continue; }
+    // But "the" on its own, again and again, when she is stuck on "that", is the iPad mishearing her. It has to count as a go, or help never comes.
+    const again = back.some((w, b) => same(w, t) && (!close || (back[b + 1] && said[i + 1] && same(back[b + 1], said[i + 1])) || (b && i && same(back[b - 1], said[i - 1]))));
+    if (again) { counted = false; i++; continue; }
     if (i === said.length - 1 && (i >= sure || (t.length > 1 && words[at].k.startsWith(t) && LONG[words[at].k]))) break;
-    misses++; counted = true; i++;
+    misses++; counted = true; wrongs.push(t); i++;
   }
-  return { read, at, misses };
+  return { read, at, misses, wrongs };
 }
 
 // ---------- the screen and the microphone ----------
@@ -128,12 +163,14 @@ const CSS = `.w{border-radius:.22em;transition:background .05s,color .05s}.liste
 /* over the picture, never over the words */
 #ear{position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:5;width:max-content;max-width:92vw;padding:10px 20px;border-radius:24px;background:var(--ink);color:#fff;font:700 19px/1.3 Grandstander,"Comic Sans MS",sans-serif;text-align:center;pointer-events:none}
 #ear:empty{display:none}button#mic[aria-pressed=true]{background:#ffb8a8}
-#sound{position:fixed;z-index:4;left:50%;top:22%;transform:translate(-50%,-50%);max-width:94vw;padding:18px 26px 14px;border:4px solid var(--lemon);border-radius:28px;background:#fff;color:var(--ink);box-shadow:0 10px 30px #22304a40;text-align:center;font:700 17px/1.3 Grandstander,"Comic Sans MS",sans-serif;height:auto}
+#stuck{position:fixed;z-index:4;left:50%;top:22%;transform:translate(-50%,-50%);max-width:94vw;display:flex;flex-direction:column;align-items:center;gap:12px;pointer-events:none}#stuck button{pointer-events:auto}
+#right{min-height:60px;padding:0 26px;background:#2b8a3e;color:#fff;font-size:22px;box-shadow:0 6px 18px #22304a40}#right[hidden]{display:none}
+#sound{max-width:100%;padding:18px 26px 14px;border:4px solid var(--lemon);border-radius:28px;background:#fff;color:var(--ink);box-shadow:0 10px 30px #22304a40;text-align:center;font:700 17px/1.3 Grandstander,"Comic Sans MS",sans-serif;height:auto}
 #sound[hidden]{display:none}#sound b{display:flex;justify-content:center;gap:.14em;margin-bottom:8px;font:700 var(--big,84px)/1.15 Andika,"Comic Sans MS",sans-serif}
 #sound i{font-style:normal;padding:0 .06em;border-bottom:.09em solid #9fd3cf;border-radius:.1em;transition:background .15s,transform .15s}#sound i.tricky{color:#b4500b;border-color:#ffb066}
 #sound i.lit{background:var(--lemon);transform:translateY(-.05em)}#sound i.tricky.lit{background:#ffd9b0}
 @media(max-width:700px){nav{flex-wrap:wrap;justify-content:center}}
-@media(min-aspect-ratio:1/1){#ear{left:21.5%;max-width:40vw}#sound{left:21.5%;top:46%;max-width:41vw}}`;
+@media(min-aspect-ratio:1/1){#ear{left:21.5%;max-width:40vw}#stuck{left:21.5%;top:46%;max-width:41vw}}`;
 
 /** Adds "I'll read" to a book. pages: the .txt of each page. page(): which is showing. go(i): turn to it. first, last: the story pages. quiet(): stop "Read to me". */
 export function addListening({ pages, page, go, first, last, button, quiet, audio }) {
@@ -142,7 +179,10 @@ export function addListening({ pages, page, go, first, last, button, quiet, audi
   const host = top.readingHost || {}, SR = top.SpeechRecognition || top.webkitSpeechRecognition;
   document.head.append(Object.assign(document.createElement('style'), { textContent: CSS }));
   const ear = Object.assign(document.createElement('div'), { id: 'ear' }); ear.setAttribute('role', 'status'); document.body.append(ear);
-  const card = Object.assign(document.createElement('button'), { id: 'sound', type: 'button', hidden: true }); document.body.append(card);
+  const card = Object.assign(document.createElement('button'), { id: 'sound', type: 'button', hidden: true });
+  // ✓ (2 Jan 2027, Joel) She said it right but the iPad didn't hear it: one tap and the reading carries on. Only there while she is stuck on a word.
+  const right = Object.assign(document.createElement('button'), { id: 'right', type: 'button', hidden: true, textContent: '✓ I said it right' });
+  const box = Object.assign(document.createElement('div'), { id: 'stuck' }); box.append(card, right); document.body.append(box);
   let noteTimer = 0;
   const note = (t, ms = 0) => { clearTimeout(noteTimer); ear.textContent = t; if (ms) noteTimer = setTimeout(() => { ear.textContent = ''; }, ms); };
   if (!SR) { button.remove(); return { note, stop() {}, turned() {} }; }
@@ -165,13 +205,19 @@ export function addListening({ pages, page, go, first, last, button, quiet, audi
   let goes = 0, counted = 0, goAt = 0, busy = false, settle = 0, lastHeard = 0, was0 = 0, quick = 0, turning = 0, ac = null, job = 0;
   let turns = null, live = false, playing = null;
   let shown = -1, slowed = false, still = 0, cardAt = 0, lighting = 0;   // the sounding-out card: which word, was it said slowly yet, since when has nothing happened
+  let trouble = null;   // the word the iPad keeps getting wrong: { i, heard }
+  // Kept for the grown-ups (js/reading.js). how: 'right' she tapped ✓, 'told' Heart had to say it, 'got' it was heard in the end, 'left' she went away.
+  const wrongGo = (heard) => { if (trouble?.i !== at) trouble = { i: at, heard: [] }; trouble.heard.push(...heard.slice(-2)); };
+  const unstuck = (how) => { if (trouble) try { host.stuck?.(key(spans[n][trouble.i].textContent), how, trouble.heard); } catch {} trouble = null; };
   const files = {};
   const load = (f) => (files[f] ||= fetch(audio + f).then((r) => { if (!r.ok) throw 0; return f.endsWith('.json') ? r.json() : r.arrayBuffer(); }).catch(() => { delete files[f]; return null; }));
   // Take turns: whose word is it? Counted through the whole story, so the numbers carry on over the page.
   const theirs = (i) => !!turns && (spans.slice(0, n).reduce((t, p) => t + p.length, 0) + i) % (turns.ipad + turns.hers) < turns.ipad;
   const turnEnd = (i) => { const who = theirs(i); let e = i; while (e < words.length && !read[e] && theirs(e) === who) e++; return e; };
 
+  const showRight = () => { right.hidden = !(on && at < words.length && !theirs(at) && (shown === at || goes > 0)); };
   function paint() {
+    showRight();
     spans[n]?.forEach((s, i) => {
       s.classList.toggle('read', !!read[i]);
       s.classList.toggle('now', on && live && i === at && !busy);
@@ -189,12 +235,12 @@ export function addListening({ pages, page, go, first, last, button, quiet, audi
     const b = document.createElement('b');
     b.append(...bits.map((x) => { const el = document.createElement('i'); el.textContent = x.t; if (x.tricky) el.className = 'tricky'; return el; }));
     const say = document.createElement('span'); say.textContent = '🔊 Tap to hear the sounds';
-    card.append(b, say); card.setAttribute('aria-label', `${word}. Tap to hear the sounds`); card.hidden = false;
+    card.append(b, say); card.setAttribute('aria-label', `${word}. Tap to hear the sounds`); card.hidden = false; showRight();
     // As big as fits over the picture.
     let size = 104; do card.style.setProperty('--big', `${size}px`); while (b.scrollWidth > b.clientWidth + 1 && (size -= 6) > 30);
     if (bits.length > 1) { let k = 0; lighting = setInterval(() => { lightUp(k < bits.length ? k : -1); if (++k > bits.length + 2) k = 0; }, 650); }
   }
-  const hideCard = () => { clearInterval(lighting); card.hidden = true; shown = -1; slowed = false; };
+  const hideCard = () => { clearInterval(lighting); card.hidden = true; shown = -1; slowed = false; showRight(); };
   // Heart says each sound on its own while its part lights up, then puts them together: the whole word. The microphone is off meanwhile.
   const bytes = (b64) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)).buffer;
   const loadSounds = () => (files.sounds ||= fetch(new URL('./sounds.json', import.meta.url)).then((r) => { if (!r.ok) throw 0; return r.json(); }).catch(() => { delete files.sounds; return null; }));
@@ -221,6 +267,17 @@ export function addListening({ pages, page, go, first, last, button, quiet, audi
     busy = false; live = false; lastHeard = still = cardAt = Date.now(); note('🎤 Now you say it', 2500);
     showCard(i); carryOn();
   }
+  right.onclick = (e) => {
+    e.stopPropagation();
+    if (!on || at >= words.length || theirs(at)) return;
+    if (trouble?.i !== at) trouble = { i: at, heard: [] };
+    unstuck('right');
+    if (busy) { job++; busy = false; live = false; try { playing?.stop(); } catch {} playing = null; window.speechSynthesis?.cancel(); }   // she needn't wait for the sounds to finish
+    spans[n][at].classList.remove('saying');
+    read[at] = true; at = read.indexOf(false); if (at < 0) at = words.length;
+    goes = counted = goAt = 0; start = [...read]; skip = said.length; still = lastHeard = Date.now();
+    hideCard(); note('👍 Keep going!', 1500); carryOn();
+  };
   card.onclick = (e) => { e.stopPropagation(); if (on) slowly(); };
   // She has stopped. If the iPad is waiting for a little word ("a"), the one after it is what she is stuck on.
   function stuckOn() {
@@ -230,12 +287,13 @@ export function addListening({ pages, page, go, first, last, button, quiet, audi
   setInterval(() => {
     if (!on || busy || !live || at >= words.length || theirs(at) || document.hidden) return;
     const quietFor = Date.now() - Math.max(still, lastHeard);
-    if (shown < 0) { if (quietFor > (at ? PAUSE : FIRST)) showCard(stuckOn()); }
+    // Or she is talking away and the yellow word hasn't moved: then the iPad is the one that is stuck.
+    if (shown < 0) { if (quietFor > (at ? PAUSE : FIRST) || Date.now() - still > TALKING) showCard(stuckOn()); }
     else if (!slowed && Date.now() - Math.max(cardAt, lastHeard) > SLOW) slowly();
   }, 250);
 
   function openPage(i) {
-    hideCard(); still = Date.now();
+    unstuck('left'); hideCard(); still = Date.now();
     if (n >= 0) spans[n].forEach((s) => s.classList.remove('now', 'again', 'saying'));
     before = n >= 0 && i === n + 1 ? words.slice(-6) : [];
     n = i; words = pageWords(spans[n].map((s) => s.textContent), names); read = words.map(() => false);
@@ -250,9 +308,10 @@ export function addListening({ pages, page, go, first, last, button, quiet, audi
     if (restarted(said, options[0])) fresh();
     else if (options[0].length < skip) skip = options[0].length;
     said = options[0];
-    let best = null;
+    let best = null; const all = [];
     for (const o of options) {
       const mine = o.slice(skip), r = follow(words, start, mine, final ? mine.length : mine.length - 1, before);
+      all.push(r);
       if (!best || r.at > best.at || (r.at === best.at && r.misses < best.misses)) best = r;
     }
     const was = at;
@@ -263,13 +322,19 @@ export function addListening({ pages, page, go, first, last, button, quiet, audi
       const end = turnEnd(at);
       if (end - at <= 2 && words.slice(at, end).every((w) => w.small) && !best.misses) { for (let i = at; i < end; i++) read[i] = true; at = read.indexOf(false); if (at < 0) at = words.length; }
     }
-    if (at !== was) { goes = counted = 0; still = Date.now(); note(''); if (shown < at || read[shown]) hideCard(); }
+    if (at !== was) { unstuck('got'); goes = counted = 0; still = Date.now(); note(''); if (shown < at || read[shown]) hideCard(); }
     if (at === words.length || theirs(at)) return carryOn();
     // Bits of one wrong go often arrive as two or three words, so what comes together counts once.
     if (best.at === at && best.misses > counted) {
-      counted = best.misses;
+      const heard = best.wrongs.slice(counted);
+      counted = best.misses; wrongGo(heard);
       if (Date.now() - goAt > 1000) { goes++; goAt = Date.now(); }
       if (goes > 1 && goes < TRIES && words[at].small) { const g = goes; if (stuckOn() !== was) goes = g; }   // "the" was right, the word after it is the hard one
+      // Her second go, and the iPad heard something very close both times or just now: that is her accent or a word it can't hear. Let her carry on.
+      if (goes > 1 && all.some((r) => r.at === best.at && near(words[at], r.wrongs.at(-1)))) {
+        unstuck('got'); read[at] = true; at = read.indexOf(false); if (at < 0) at = words.length;
+        goes = counted = 0; start = [...read]; skip = said.length; still = Date.now(); note(''); hideCard(); return carryOn();
+      }
       if (goes >= TRIES) return help(at, true);
       if (!words[at].small || goes > 1) {
         note('Try the orange word again');
@@ -357,7 +422,7 @@ export function addListening({ pages, page, go, first, last, button, quiet, audi
     if (mine !== job) return;
     busy = false; lastHeard = still = Date.now(); live = false;
     if (moveOn || i !== at) hideCard(); else showCard(i);
-    if (moveOn) { read[i] = true; span.classList.add('helped'); goes = 0; at = read.indexOf(false); if (at < 0) at = words.length; }
+    if (moveOn) { unstuck('told'); read[i] = true; span.classList.add('helped'); goes = 0; at = read.indexOf(false); if (at < 0) at = words.length; }
     note('');
     carryOn();
   }
@@ -408,7 +473,7 @@ export function addListening({ pages, page, go, first, last, button, quiet, audi
   }
   function stop() {
     if (!on) return;
-    hideCard(); on = false; busy = false; job++; clearTimeout(turning); quietMic(); try { playing?.stop(); } catch {} playing = null; host.listening?.(false);
+    unstuck('left'); hideCard(); on = false; busy = false; job++; clearTimeout(turning); quietMic(); try { playing?.stop(); } catch {} playing = null; host.listening?.(false);
     spans[n]?.forEach((s, i) => { s.classList.remove('saying'); s.classList.toggle('read', !!read[i]); });
     button.textContent = label(); button.setAttribute('aria-pressed', 'false'); document.body.classList.remove('listening');
     note(''); paint();

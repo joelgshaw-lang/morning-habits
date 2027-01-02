@@ -2,6 +2,18 @@
 
 Older history (before 28 Dec 2026) is in `docs/STATUS-history.md`. Working on Rock World? Read `docs/rock-world/README.md` first: it says which small file to open.
 
+Updated 2 Jan 2027 (app v114, put live the same day: Joel's standing "just put it live"; Joel to check on the iPad with Annabelle).
+
+### ✓ "I said it right", and kinder listening (2 Jan 2027, v114, live)
+- **Joel:** "it gets stuck on certain words even when she is saying it correctly ... for instance THAT", and maybe the Australian accent.
+- **Cause (shown by replaying it):** listening was already set to Australian English (`en-AU`, the iPad's own speech service). The fault was our matching. Tiny words (the, a, is) were forgiven and words of 5+ letters could be one letter off, but 116 of the book's short words, "that" among them, needed a perfect match. Worse: if the iPad heard "the" for "that" and "the" was just read, the app took it as going back over the line, so no go was counted and help never came. What the iPad really hears from Annabelle is not known yet: the new list will show it.
+- **New button:** a green "✓ I said it right" under the word card, only while she is stuck. One tap and she carries on, even while the sounds are playing. No PIN.
+- **Kinder:** "dat" or "vat" counts as "that" at once. A close mishearing ("the" for "that") counts if the next word is right, or on her second go. Australian vowels (day/die, bed/bid) count on the second go. If she keeps talking and the word hasn't moved for 10 seconds, the card and button show.
+- **Trade-off:** reading "the" for "that" can now pass. Clearly wrong words don't: of about 125,000 swapped-word tries, 84 more pass than before, all close sound-alikes.
+- **Stuck words list:** Grown-ups → ⚙️ Settings → Morning jobs → Annabelle → under 📚 books in the app. Most often first, with taps of the button and what the iPad heard. kv `stuckWords`, so it is in the online backup.
+- **Code:** `SURE`, `NEAR`, `accent`, `near` and the `right` button in books/listen.js; `addStuck`, `stuckList` in js/reading.js.
+- **Tested** on localhost with a pretend child and a pretend microphone, Chrome's and Safari's engines, both ways up, and take turns. **Not tried:** the real iPad, Annabelle's real voice, the list on the real settings screen (only its contents were checked).
+
 Updated 1 Jan 2027 (app v113, put live the same day: Joel's standing "just put it live").
 
 ### 🥣🧺 Breakfast question and folding turns (1 Jan 2027, v113, live)
